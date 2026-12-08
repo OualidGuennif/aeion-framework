@@ -16,12 +16,24 @@ jobs:
       matrix:
         python: ["3.14", "3.15"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ matrix.python }}
       - name: Install the pinned QA dependencies
         run: python3 -m pip install -c server/constraints.txt -r AxiomSpec/qa/requirements-qa.txt -r server/requirements.txt
+      - name: Verify no unexpected Python .pth files (supply-chain guard)
+        run: |
+          python3 -c '
+          import site, sys
+          from pathlib import Path
+          allowed = {"distutils-precedence.pth", "_virtualenv.pth", "easy-install.pth"}
+          bad = [str(p) for sp in site.getsitepackages() for p in Path(sp).glob("*.pth") if p.name not in allowed and not p.name.startswith("_editable_impl_")]
+          if bad:
+              print("UNEXPECTED .pth FILES:", bad, file=sys.stderr)
+              sys.exit(1)
+          print("Python .pth guard OK (0 unexpected files)")
+          '
       # The replay rewrites its receipts for this runner; it fails on any test, link or digest problem.
       - name: Replay the package QA
         working-directory: AxiomSpec
@@ -36,8 +48,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.15"
       - name: Install the qualification driver dependencies
