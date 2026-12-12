@@ -845,6 +845,12 @@ class TrustedChain(Case):
         with self.assertRaises(ValueError):
             Service([self.store], 'organization', trusted_genesis={'PROJECT-001': 'not a digest'})
 
+    def test_a_pinned_project_with_no_held_release_leaves_the_store_incomplete(self):
+        self.assertEqual(Service([self.store], 'organization').verify()['status'], 'pass')
+        report = Service([self.store], 'organization', trusted_genesis={'PROJECT-099': 'a' * 64}).verify()
+        self.assertEqual((report['status'], report['errors'], report['missing_projects']),
+                         ('incomplete', [], [dict(project_id='PROJECT-099', pinned_genesis='a' * 64)]))
+
     def test_every_route_but_the_probes_answers_only_under_an_accepted_host(self):
         call = dict(jsonrpc='2.0', id=1, method='tools/list')
         mcp_headers = {'Accept': 'application/json, text/event-stream'}

@@ -119,6 +119,7 @@ A genesis governs itself: the keys it declares approve it, so a passing chain do
 - **With a pin**, every other genesis of the project fails with `UNTRUSTED_GENESIS`, and so does everything that descends from it. The accepted head is the highest passing release that descends from the pinned genesis.
 - **A pin that names a held release that is not a genesis of the project** is `INVALID_GENESIS_PIN`, and the project has no accepted head.
 - **A pin that names nothing held** leaves the chain open, as any absent baseline does: nothing is accepted, and nothing is wrong.
+- **A pin of a project with no held release** leaves the store `incomplete` and lists the project under `missing_projects`: an expected project is absent, and nothing is wrong in the files.
 - **Without a pin**, a project with one genesis takes its accepted head as above, and its genesis is reported as unpinned. Two geneses of one project are `MULTIPLE_GENESIS`: the project has no accepted head until one of them is pinned, and each release keeps its own verdict.
 
 Each project reports its `genesis`: the pinned digest, held or not; otherwise the one genesis held; otherwise none.
@@ -137,6 +138,6 @@ When a provider moves from one release to the next, the comparison of the two (G
 2. In the consumer, the local objects of a reached use lead to requirements as in AX-L-009.
 3. Each such requirement counts as a dependent does within one specification: its weight times the factor of the level, at most 25%.
 
-The report lists each consumer with its pin, the uses reached, the local requirements and a score in the consumer's own units. It examines the accepted head of each project in the store. When no release of the project passes there, it examines the preferred head within the trusted chain: for a pinned project, among the releases that descend from the pin. A project with two unpinned geneses, or with no held release under its pin, is left out and listed under `excluded` with the reason. Only declared uses are followed.
+The report lists each consumer with its pin, the uses reached, the local requirements and a score in the consumer's own units. It examines the accepted head of each project in the store. When no release of the project passes there, it examines the preferred head within the trusted chain: for a pinned project, among the releases that descend from the pin. A project with two unpinned geneses, or with no held release under its pin or none at all, is left out and listed under `excluded` with the reason; the provider itself is never listed. Only declared uses are followed.
 
 Moving a pin is a change of the consumer and is classified from the provider's version number: to a later major version, backwards or to another provider is a breaking candidate; to a later minor version, or to other content under the same version, is minor; to a later patch is patch.

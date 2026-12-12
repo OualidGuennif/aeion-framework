@@ -216,6 +216,8 @@ def main(arguments=None):
                     print(f"{error['code']} ({error['subject']}): {error['message']}")
                 for rejected in report['rejected_files']:
                     print(f"Rejected {rejected['path']}: {rejected['reason']}")
+                for missing in report['missing_projects']:
+                    print(f"Missing {missing['project_id']}: pinned to genesis {missing['pinned_genesis']}, and no release of the project is held.")
                 for limit in report['limitations']:
                     print(limit)
             return {'pass': 0, 'fail': 2, 'incomplete': 3}[report['status']]

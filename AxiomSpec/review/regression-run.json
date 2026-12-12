@@ -9,7 +9,7 @@
     "qa/run_checks.py",
     "--tests-only"
   ],
-  "evaluated_at": "2026-12-12T16:57:13.745678+00:00",
+  "evaluated_at": "2026-12-12T22:47:54.882511+00:00",
   "tests": {
     "test_ids": [
       "test_approvals_store_parts.ApprovalPolicy.test_any_number_of_approvers_is_a_valid_policy_when_keys_can_supply_it",
@@ -126,12 +126,15 @@
       "test_graph_queries.Trace.test_an_object_leads_to_its_code_and_tests",
       "test_release_read_safety.GenesisPins.test_a_malformed_pin_is_refused",
       "test_release_read_safety.GenesisPins.test_a_pin_fails_every_other_genesis_and_its_descendants",
+      "test_release_read_safety.GenesisPins.test_a_pin_of_a_project_with_no_held_release_leaves_the_store_incomplete",
       "test_release_read_safety.GenesisPins.test_a_pin_that_names_a_held_release_other_than_a_genesis_of_the_project_is_invalid",
       "test_release_read_safety.GenesisPins.test_a_pin_that_names_nothing_held_leaves_the_store_open",
       "test_release_read_safety.GenesisPins.test_a_single_genesis_unpinned_is_reported_and_changes_nothing",
+      "test_release_read_safety.GenesisPins.test_impact_lists_a_pinned_project_with_no_held_release_but_never_the_provider",
       "test_release_read_safety.GenesisPins.test_the_command_line_takes_repeated_pins",
       "test_release_read_safety.GenesisPins.test_the_verdict_does_not_depend_on_the_order_of_the_files",
       "test_release_read_safety.GenesisPins.test_two_unpinned_geneses_leave_the_project_without_an_accepted_head",
+      "test_release_read_safety.GenesisPins.test_verify_store_reports_a_pinned_project_with_no_held_release",
       "test_release_read_safety.GenesisPins.test_without_an_accepted_head_a_pinned_project_falls_back_only_within_its_chain",
       "test_release_read_safety.PythonAnnotations.test_comments_survive_an_incomplete_python_edit_without_guessing_docstrings",
       "test_release_read_safety.PythonAnnotations.test_only_comments_and_actual_docstrings_are_annotations",
@@ -269,7 +272,7 @@
       "test_transition_scenarios.TransitionObservations.test_every_transition_scenario_states_both_assertions",
       "test_transition_scenarios.TransitionObservations.test_one_changed_field_is_a_change"
     ],
-    "tests_run": 256,
+    "tests_run": 259,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
@@ -283,11 +286,11 @@
     },
     {
       "path": "api/openapi.json",
-      "sha256": "91b56008aa7e6b70694bf15ea9a5f612d302fb292be4b775ca06ced09a56100b"
+      "sha256": "00a25679a2d726da7df97ac51999cef578081d43085c1c2f535333f490a48c6e"
     },
     {
       "path": "axiom.py",
-      "sha256": "b60c399298a58f287c38595d803888d6f08f695f68cc287199aae867c15931b8"
+      "sha256": "0ff8211f28f8c435ac5821d1e812b0a4fe599a977e0f6cef999bb6a43c7a78db"
     },
     {
       "path": "examples/identity-adapter/approvals.json",
@@ -379,7 +382,7 @@
     },
     {
       "path": "qa/release_store.py",
-      "sha256": "ae6d1b814c6a3d594b89fa889b4f6ddb8973b9725eed1739f30937a1b3ce720e"
+      "sha256": "92f2c759d28f340542f4ab6c0a8763e62e30e4e3397bdfd41caeee8c3185e10b"
     },
     {
       "path": "qa/requirements-qa.txt",
@@ -411,7 +414,7 @@
     },
     {
       "path": "qa/test_release_read_safety.py",
-      "sha256": "5f5ba328584fdf4269404670fbe24ae4bf4f3a7af4bc97989af3693b751ff296"
+      "sha256": "5eb5a72e106938bca11755bb5b8ce7ebad65866aa23b09b3a192c7222c2a9eaf"
     },
     {
       "path": "qa/test_releases_weights_flags.py",
@@ -489,7 +492,7 @@
   },
   "raw_output": {
     "path": "review/regression-output.txt",
-    "sha256": "762b6d7e6331763bc88ec53eeae18bbff98e6ec8f4eb8055d3db7d051f5f17a1"
+    "sha256": "dcd20ce2a7b2ee8888b8a61eb9732a94daea5c4b30010d8e18d70f662e156fb7"
   },
   "limitations": [
     "Local untrusted producer. Hash consistency does not authenticate this receipt.",

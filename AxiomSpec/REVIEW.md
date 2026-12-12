@@ -467,12 +467,14 @@ implementation, reviewed and tested by its author rather than an independent ass
   `axiom.py verify-store` and to the service. With a pin, every other genesis of the project fails with
   `UNTRUSTED_GENESIS`, its descendants fail with `BASELINE_NOT_ACCEPTED`, and the accepted head comes
   from the pinned chain. A pin that names a held release that is not a genesis of the project is
-  `INVALID_GENESIS_PIN`; a pin that names nothing held leaves the store incomplete. Without a pin, a
+  `INVALID_GENESIS_PIN`; a pin that names nothing held leaves the store incomplete, and a pin of a project
+  with no held release at all leaves it incomplete and lists the project in `missing_projects`. Without a pin, a
   project that holds two geneses is `MULTIPLE_GENESIS` and has no accepted head; a project with one
   genesis keeps its verdict. Each project now reports `genesis`: its digest and whether it is pinned.
 - **Impact stays within the trusted chain.** When no release of a project passes, the impact report
   takes the preferred head only among the releases that descend from the pin. A project it cannot
-  represent is listed in the new `excluded` field with its reason instead of being left out silently.
+  represent is listed in the new `excluded` field with its reason instead of being left out silently;
+  the provider itself is never listed.
 - **A Host check on every route.** REST routes now check the `Host` header as the MCP endpoint does:
   `127.0.0.1`, `localhost` or `[::1]` with a port, and each `--allowed-host` value. Any other answers
   421 `INVALID_HOST` before the request takes an admission slot or has its body read. The health probes
@@ -482,8 +484,8 @@ implementation, reviewed and tested by its author rather than an independent ass
 
 Neither transport check is authentication. The contract adds `Project.genesis`, `Impact.excluded`, 415 on
 the writes and 421 on every `/v1` operation. The container qualification now sends the JSON content type
-with its uploads. Nine package tests and five service tests were added: the package suite has 256 tests,
-the example 34 and the service 66. No dependency was added.
+with its uploads. Twelve package tests and six service tests were added: the package suite has 259 tests,
+the example 34 and the service 67. No dependency was added.
 
 ## Edition 1.1.9
 

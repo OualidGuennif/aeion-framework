@@ -45,7 +45,7 @@
   },
   "subject": {
     "spec_sha256": "5d570af966ab47e067a0ac90eb0d577c137f66dc5fef747324e4e1b91c3dc99e",
-    "source_tree_sha256": "b780e12e759e4036acf892b7ecdfb6f042285e1de45f74b85cfa9e62a4e4368f",
+    "source_tree_sha256": "25e3b278f5d65438219c82b9c40790ce5014f5ab6ba0e07e79e70ac83a047edd",
     "policy_sha256": null,
     "toolchain_sha256": "94c4dc7f75099350fd3da589b1058776bdb00e6a2f2e906bf6538df67756b112",
     "observations_sha256": "8c3e2eb98e4a35870b094143511f235766e45027fb290cee60ebeb855dd8e5f5"
@@ -162,7 +162,7 @@
       "required": true,
       "subject_id": null,
       "pointer": "",
-      "message": "256 test IDs in a current, successful local receipt; inputs/toolchain/output match. Producer remains untrusted.",
+      "message": "259 test IDs in a current, successful local receipt; inputs/toolchain/output match. Producer remains untrusted.",
       "evidence": [],
       "limitations": []
     },
@@ -219,7 +219,7 @@
     "max_collection_items": 10000
   },
   "metadata": {
-    "evaluated_at": "2026-12-12T16:57:27.214563+00:00",
+    "evaluated_at": "2026-12-12T22:48:08.022273+00:00",
     "attempt": "local-package-qa"
   },
   "limitations": [

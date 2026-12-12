@@ -336,16 +336,20 @@ def verify(store, trusted=None):
                              accepted_head=dict(version=accepted[0][1]['release']['version'], spec_sha256=accepted[0][0]) if accepted else None,
                              genesis=genesis, tied_heads=tied if len(tied) > 1 else [],
                              orphaned_heads=[key for key, spec in heads if spec['release']['version'] != top]))
+    # A pinned project with no held release is expected and absent: nothing is wrong, and nothing was verified.
+    held = {project['project_id'] for project in projects}
+    missing = [dict(project_id=project_id, pinned_genesis=pin) for project_id, pin in sorted(pins.items()) if project_id not in held]
     rejected = store.rejected + store.misnamed_approvals()
     # A store with no release verified nothing: a wrong folder must not read as a pass.
-    open_ends = bool(rejected) or not releases or any(r['status'] == 'unknown' for r in releases)
+    open_ends = bool(rejected) or bool(missing) or not releases or any(r['status'] == 'unknown' for r in releases)
     return dict(format='axiomspec-store-check/0.2', status='fail' if errors else 'incomplete' if open_ends else 'pass',
-                releases=releases, projects=projects, errors=sorted(errors, key=lambda e: (e['code'], e['subject'], e['message'])),
+                releases=releases, projects=projects, missing_projects=missing, errors=sorted(errors, key=lambda e: (e['code'], e['subject'], e['message'])),
                 rejected_files=sorted(rejected, key=lambda r: r['path']),
                 limitations=['The verdict covers the files supplied. An absent baseline, ancestor or provider leaves a release unknown, not accepted.',
                              'A release passes only when its own checks and its baseline chain pass.',
                              'A genesis is governed by its own keys, so only a pin received through a trusted channel makes it trusted. '
-                             'With a pin, every other genesis of the project fails and the accepted head descends from the pinned genesis. '
+                             'With a pin, every other genesis of the project fails and the accepted head descends from the pinned genesis; '
+                             'a pin of a project with no held release leaves the store incomplete. '
                              'Without one, the genesis of a project is reported as unpinned, and two geneses of one project leave it without an accepted head.',
                              'A fork is reported when two releases hold the highest version of a project. Settling it is a decision; the store never deletes a file.',
                              'The head of a project is its highest version, whatever its status. The accepted head is its highest release that passes; it is null when none does.',
@@ -357,7 +361,7 @@ def trusted_heads(store, report):
 
     It is the accepted head. When none passes, it is the preferred head, but never one outside the trusted
     chain: for a pinned project, the preferred head of the releases that descend from the pin; a project
-    with two unpinned geneses, or with no held release under its pin, is left out with the reason.
+    with two unpinned geneses, or with no held release under its pin or none at all, is left out with the reason.
     """
     refused = {(e['code'], e['subject']) for e in report['errors']}
     roots = genesis_of(store)
@@ -382,7 +386,8 @@ def trusted_heads(store, report):
                 chosen[project_id] = heads[0][0]
             else:
                 excluded.append(dict(project_id=project_id, reason='TRUSTED_GENESIS_NOT_HELD'))
-    return chosen, excluded
+    excluded += [dict(project_id=m['project_id'], reason='TRUSTED_GENESIS_NOT_HELD') for m in report['missing_projects']]
+    return chosen, sorted(excluded, key=lambda e: e['project_id'])
 
 
 def consumer_heads(store, report=None, trusted=None):
@@ -453,7 +458,8 @@ def impact(store, baseline, candidate, report=None, trusted=None):
     return dict(format='axiomspec-impact/0.1', provider=dict(project_id=provider, baseline=baseline['release']['version'],
                                                              candidate=candidate['release']['version']),
                 comparison=comparison['status'], required_step=comparison['required_step'], consumers=consumers,
-                excluded=sorted(excluded, key=lambda e: e['project_id']),
+                # The provider is never its own consumer: its baseline and candidate are supplied apart from the store.
+                excluded=[e for e in excluded if e['project_id'] != provider],
                 limitations=['Only one release of each project in the supplied store is examined: its accepted head, or its preferred head when no release passes.',
                              'A preferred head is taken only from the trusted chain. A project with two unpinned geneses, or with no held release under its pinned genesis, '
                              'is left out and listed in excluded: none of its releases can stand for it.',

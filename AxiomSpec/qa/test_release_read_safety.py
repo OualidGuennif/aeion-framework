@@ -4,6 +4,7 @@ import copy
 import io
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -214,6 +215,30 @@ class GenesisPins(unittest.TestCase):
         impact = release_store.impact(self.store_of(documents), self.identity, self.step(), trusted={'PROJECT-001': digest(self.genesis)})
         self.assertEqual(impact['excluded'], [dict(project_id='PROJECT-001', reason='TRUSTED_GENESIS_NOT_HELD')])
 
+    def test_a_pin_of_a_project_with_no_held_release_leaves_the_store_incomplete(self):
+        absent = dict(project_id='PROJECT-099', pinned_genesis='a' * 64)
+        report, project = self.verify(self.documents, {'PROJECT-001': digest(self.genesis), 'PROJECT-099': 'a' * 64})
+        self.assertEqual((report['status'], report['errors'], report['missing_projects']), ('incomplete', [], [absent]))
+        self.assertEqual(project['accepted_head'], dict(version='1.1.0', spec_sha256=digest(self.spec)))
+        self.assertEqual(self.verify(self.documents)[0]['missing_projects'], [])
+        # An error still wins, and the absent project is still listed.
+        report, _ = self.verify(self.documents, {'PROJECT-001': digest(self.spec), 'PROJECT-099': 'a' * 64})
+        self.assertIn(('INVALID_GENESIS_PIN', 'PROJECT-001'), [(e['code'], e['subject']) for e in report['errors']])
+        self.assertEqual((report['status'], report['missing_projects']), ('fail', [absent]))
+
+    def test_impact_lists_a_pinned_project_with_no_held_release_but_never_the_provider(self):
+        store = self.store_of(self.documents)
+        impact = release_store.impact(store, self.identity, self.step(), trusted={'PROJECT-099': 'a' * 64})
+        self.assertEqual(impact['excluded'], [dict(project_id='PROJECT-099', reason='TRUSTED_GENESIS_NOT_HELD')])
+        consumer, = impact['consumers']
+        self.assertEqual(consumer['spec_sha256'], digest(self.spec))
+        # The provider is supplied apart from the store: a pin of it is not a missing consumer.
+        held = self.store_of(self.documents[:4])
+        impact = release_store.impact(held, self.identity, self.step(), trusted={'PROJECT-002': digest(self.identity)})
+        self.assertEqual(impact['excluded'], [])
+        report = release_store.verify(held, {'PROJECT-002': digest(self.identity)})
+        self.assertEqual([m['project_id'] for m in report['missing_projects']], ['PROJECT-002'])
+
     def test_a_pin_that_names_a_held_release_other_than_a_genesis_of_the_project_is_invalid(self):
         for pin in (digest(self.spec), digest(self.identity)):
             report, project = self.verify(self.documents, {'PROJECT-001': pin})
@@ -224,7 +249,7 @@ class GenesisPins(unittest.TestCase):
 
     def test_the_verdict_does_not_depend_on_the_order_of_the_files(self):
         documents = self.documents + self.competing
-        for trusted in (None, {'PROJECT-001': digest(self.genesis)}, {'PROJECT-001': digest(self.other)}):
+        for trusted in (None, {'PROJECT-001': digest(self.genesis)}, {'PROJECT-001': digest(self.other), 'PROJECT-099': 'a' * 64}):
             forward, backward = (release_store.verify(self.store_of(order), trusted) for order in (documents, documents[::-1]))
             self.assertEqual(forward, backward)
 
@@ -258,10 +283,31 @@ class GenesisPins(unittest.TestCase):
             code, impact = run('impact', '--trusted-genesis', f'PROJECT-001={"a" * 64}', str(baseline), str(candidate), examples)
         self.assertEqual((code, impact['consumers'], impact['excluded']),
                          (0, [], [dict(project_id='PROJECT-001', reason='TRUSTED_GENESIS_NOT_HELD')]))
+        code, report = run('verify', '--trusted-genesis', f'PROJECT-099={"a" * 64}', examples)
+        self.assertEqual((code, report['errors'], report['missing_projects']),
+                         (3, [], [dict(project_id='PROJECT-099', pinned_genesis='a' * 64)]))
         with self.assertRaises(ValueError):
             release_store.main(['verify', '--trusted-genesis'])
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(release_store.main(['verify', '--trusted-genesis', f'PROJECT-001={"a" * 64}']), 4)
+
+
+    def test_verify_store_reports_a_pinned_project_with_no_held_release(self):
+        def run(*arguments):
+            return subprocess.run([sys.executable, str(ROOT / 'axiom.py'), 'verify-store', *arguments],
+                                  capture_output=True, text=True)
+        pin, examples = f'PROJECT-099={"a" * 64}', str(ROOT / 'examples')
+        result = run('--trusted-genesis', pin, examples, '--json')
+        self.assertEqual((result.returncode, json.loads(result.stdout)['missing_projects']),
+                         (3, [dict(project_id='PROJECT-099', pinned_genesis='a' * 64)]), result.stderr)
+        result = run('--trusted-genesis', pin, examples)
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertTrue(result.stdout.startswith('AxiomSpec store: incomplete'))
+        self.assertIn(f'Missing PROJECT-099: pinned to genesis {"a" * 64}, and no release of the project is held.',
+                      result.stdout.splitlines())
+        result = run(examples)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('Missing', result.stdout)
 
 
 class ReadBudgets(unittest.TestCase):
