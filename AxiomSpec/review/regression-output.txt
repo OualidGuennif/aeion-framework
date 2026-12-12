@@ -116,6 +116,9 @@ test_a_pin_of_a_project_with_no_held_release_leaves_the_store_incomplete (test_r
 test_a_pin_that_names_a_held_release_other_than_a_genesis_of_the_project_is_invalid (test_release_read_safety.GenesisPins.test_a_pin_that_names_a_held_release_other_than_a_genesis_of_the_project_is_invalid) ... ok
 test_a_pin_that_names_nothing_held_leaves_the_store_open (test_release_read_safety.GenesisPins.test_a_pin_that_names_nothing_held_leaves_the_store_open) ... ok
 test_a_project_whose_candidates_all_have_invalid_references_is_excluded (test_release_read_safety.GenesisPins.test_a_project_whose_candidates_all_have_invalid_references_is_excluded) ... ok
+test_a_refused_release_never_hides_a_baseline_that_is_not_refused (test_release_read_safety.GenesisPins.test_a_refused_release_never_hides_a_baseline_that_is_not_refused) ... ok
+test_a_release_that_names_its_baseline_under_another_version_never_hides_it (test_release_read_safety.GenesisPins.test_a_release_that_names_its_baseline_under_another_version_never_hides_it) ... ok
+test_a_release_that_succeeds_a_baseline_of_another_project_never_hides_it (test_release_read_safety.GenesisPins.test_a_release_that_succeeds_a_baseline_of_another_project_never_hides_it) ... ok
 test_a_release_whose_first_absent_ancestor_is_not_the_pin_is_never_examined (test_release_read_safety.GenesisPins.test_a_release_whose_first_absent_ancestor_is_not_the_pin_is_never_examined) ... ok
 test_a_release_with_invalid_references_never_hides_its_pinned_baseline (test_release_read_safety.GenesisPins.test_a_release_with_invalid_references_never_hides_its_pinned_baseline) ... ok
 test_a_release_with_invalid_references_never_hides_its_unpinned_baseline (test_release_read_safety.GenesisPins.test_a_release_with_invalid_references_never_hides_its_unpinned_baseline) ... ok
@@ -265,6 +268,6 @@ test_every_transition_scenario_states_both_assertions (test_transition_scenarios
 test_one_changed_field_is_a_change (test_transition_scenarios.TransitionObservations.test_one_changed_field_is_a_change) ... ok
 
 ----------------------------------------------------------------------
-Ran 265 tests in 80.729s
+Ran 268 tests in 80.571s
 
 OK

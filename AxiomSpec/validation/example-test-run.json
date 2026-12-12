@@ -13,7 +13,7 @@
     "name": "unittest",
     "trust": "untrusted_local"
   },
-  "evaluated_at": "2026-12-12T23:36:36.345604+00:00",
+  "evaluated_at": "2026-12-12T23:53:52.242469+00:00",
   "tests": {
     "test_ids": [
       "test_ledger.Test001CapacityAggregation.test_over_consumed_state_is_detected",
@@ -96,7 +96,7 @@
   "environment": "SQLite database files in a temporary directory on the local host",
   "raw_output": {
     "path": "validation/example-test-output.txt",
-    "sha256": "ddc346e8c7b996561d7b799bc50afa380e2656abd0bb3f849a7143569abed0d5"
+    "sha256": "17d8d4cf834d3c09ab8f9d4dbb58690ae4c2fb664333a153aa4c55cbe9596d30"
   },
   "limitations": [
     "Local untrusted producer. Hash consistency does not authenticate this receipt.",

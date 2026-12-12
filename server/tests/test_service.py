@@ -879,6 +879,31 @@ class TrustedChain(Case):
             consumer, = impact['consumers']
             self.assertEqual((consumer['project_id'], consumer['spec_sha256'], impact['excluded']), ('PROJECT-001', self.head, []))
 
+    def test_impact_never_lets_a_refused_successor_hide_its_baseline(self):
+        # Without its approvals no release of the ledger passes. Its highest release names 1.1.0 by digest under
+        # another version, so verify refuses it with BASELINE_MISMATCH; its own references are valid.
+        for name in ('refund-ledger/approvals.json', 'refund-ledger/releases/1.0.0.approvals.json'):
+            (self.store / name).unlink()
+        misnamed = copy.deepcopy(self.spec)
+        misnamed['release'] = dict(version='1.2.0', compatibility=[], previous=dict(version='1.1.9', spec_sha256=self.head))
+        candidate = copy.deepcopy(self.identity)
+        candidate['release'] = dict(version='2.0.0', compatibility=[], previous=dict(version='1.0.0', spec_sha256=self.provider))
+        requirement = next(n for n in candidate['nodes'] if n['id'] == 'REQ-001')
+        requirement['data']['response'] = 'return a principal marked verified for any credential'
+        requirement['revision'] += 1
+        for spec in (misnamed, candidate):
+            (self.store / f'{digest(canonical(spec))}.json').write_bytes(canonical(spec))
+        key = digest(canonical(candidate))
+        for trusted in (None, {'PROJECT-001': self.first}):
+            http = self.client(Service([self.store], 'organization', trusted_genesis=trusted))
+            project = valid('Project', http.get('/v1/projects/PROJECT-001').json())
+            self.assertEqual((project['accepted_head'], project['head']['spec_sha256']), (None, digest(canonical(misnamed))))
+            response = http.get(f'/v1/impact?baseline={self.provider}&candidate={key}')
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            impact = valid('Impact', response.json())
+            consumer, = impact['consumers']
+            self.assertEqual((consumer['project_id'], consumer['spec_sha256'], impact['excluded']), ('PROJECT-001', self.head, []))
+
     def test_every_route_but_the_probes_answers_only_under_an_accepted_host(self):
         call = dict(jsonrpc='2.0', id=1, method='tools/list')
         mcp_headers = {'Accept': 'application/json, text/event-stream'}

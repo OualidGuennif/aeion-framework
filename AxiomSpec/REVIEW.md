@@ -473,8 +473,10 @@ implementation, reviewed and tested by its author rather than an independent ass
   genesis keeps its verdict. Each project now reports `genesis`: its digest and whether it is pinned.
 - **Impact stays within the trusted chain.** When no release of a project passes, the impact report
   examines every head of the chain that descends from the pin, held or named by digest, so a higher
-  release on another branch cannot hide a consumer. A release with invalid references is never
-  examined and does not hide its baseline, so it can no longer fail the whole report. A project it cannot
+  release on another branch cannot hide a consumer. A release with invalid references, or whose chain
+  reaches a link that does not name its baseline by version and digest, is never examined and does not
+  hide its baseline, nor does a refused release hide one that is not refused, so it can no longer fail
+  the whole report or mask a consumer. A project it cannot
   represent is listed in the new `excluded` field with its reason instead of being left out silently;
   the provider itself is never listed.
 - **A Host check on every route.** REST routes now check the `Host` header as the MCP endpoint does:
@@ -486,8 +488,8 @@ implementation, reviewed and tested by its author rather than an independent ass
 
 Neither transport check is authentication. The contract adds `Project.genesis`, `Impact.excluded`, 415 on
 the writes and 421 on every `/v1` operation. The container qualification now sends the JSON content type
-with its uploads. Eighteen package tests and seven service tests were added: the package suite has 265 tests,
-the example 34 and the service 68. No dependency was added.
+with its uploads. Twenty-one package tests and eight service tests were added: the package suite has 268 tests,
+the example 34 and the service 69. No dependency was added.
 
 ## Edition 1.1.9
 

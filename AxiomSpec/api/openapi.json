@@ -3663,7 +3663,7 @@
           },
           "excluded": {
             "type": "array",
-            "description": "Projects left out because no release of theirs can stand for them, sorted by project_id: MULTIPLE_GENESIS, two unpinned geneses; INVALID_GENESIS_PIN, a pin that names a held release that is not the project's genesis; TRUSTED_GENESIS_NOT_HELD, no held release descends from the pinned genesis, held or named by digest, or no release of the pinned project is held at all; REFERENCE_ERRORS, no usable release: every candidate has invalid references. The provider is never listed.",
+            "description": "Projects left out because no release of theirs can stand for them, sorted by project_id: MULTIPLE_GENESIS, two unpinned geneses; INVALID_GENESIS_PIN, a pin that names a held release that is not the project's genesis; TRUSTED_GENESIS_NOT_HELD, no held release descends from the pinned genesis, held or named by digest, or no release of the pinned project is held at all; ALL_RELEASES_INVALID, no usable release: every candidate has invalid references or a chain that reaches a link that does not name its baseline by version and digest. The provider is never listed.",
             "items": {
               "type": "object",
               "properties": {
@@ -3676,7 +3676,7 @@
                     "MULTIPLE_GENESIS",
                     "INVALID_GENESIS_PIN",
                     "TRUSTED_GENESIS_NOT_HELD",
-                    "REFERENCE_ERRORS"
+                    "ALL_RELEASES_INVALID"
                   ]
                 }
               },

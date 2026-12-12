@@ -304,13 +304,76 @@ class GenesisPins(unittest.TestCase):
                                    ([self.identity, self.broken(self.genesis, '1.1.0')], {'PROJECT-001': digest(self.genesis)})):
             store = self.store_of(documents)
             impact = release_store.impact(store, self.identity, self.step(), trusted=trusted)
-            self.assertEqual((impact['consumers'], impact['excluded']), ([], [dict(project_id='PROJECT-001', reason='REFERENCE_ERRORS')]))
+            self.assertEqual((impact['consumers'], impact['excluded']), ([], [dict(project_id='PROJECT-001', reason='ALL_RELEASES_INVALID')]))
             self.assertEqual(list(release_store.consumer_heads(store, trusted=trusted)), [digest(self.identity)])
+
+    def misnamed(self):
+        """A successor above 1.1.0 that names it by digest under version 1.1.9, a valid step: only its link is wrong."""
+        spec = successor(self.spec, '1.2.0')
+        spec['release']['previous']['version'] = '1.1.9'
+        return spec
+
+    def moved(self):
+        """A successor of 1.1.0 under another project id, with a consistent version and digest."""
+        spec = successor(self.spec, '1.2.0')
+        spec['project']['id'] = 'PROJECT-003'
+        return spec
+
+    def test_a_release_that_names_its_baseline_under_another_version_never_hides_it(self):
+        misnamed = self.misnamed()
+        documents = [self.genesis, self.spec, self.identity, misnamed]  # no approvals: nothing passes
+        store = self.store_of(documents)
+        roots = release_store.genesis_of(store)
+        self.assertEqual((roots[digest(self.spec)], roots[digest(misnamed)]), (digest(self.genesis), None))
+        for trusted in ({'PROJECT-001': digest(self.genesis)}, None):
+            report, project = self.verify(documents, trusted)
+            self.assertEqual((project['accepted_head'], project['head']['spec_sha256']), (None, digest(misnamed)))
+            self.assertIn(('BASELINE_MISMATCH', digest(misnamed)), [(e['code'], e['subject']) for e in report['errors']])
+            impact = release_store.impact(store, self.identity, self.step(), report)
+            consumer, = impact['consumers']
+            self.assertEqual((consumer['spec_sha256'], consumer['score'], impact['excluded']), (digest(self.spec), '23.750', []))
+            self.assertEqual(sorted(release_store.consumer_heads(store, report)), sorted([digest(self.spec), digest(self.identity)]))
+
+    def test_a_release_that_succeeds_a_baseline_of_another_project_never_hides_it(self):
+        moved = self.moved()
+        documents = [self.genesis, self.spec, self.identity, moved]
+        store = self.store_of(documents)
+        self.assertIsNone(release_store.genesis_of(store)[digest(moved)])
+        for trusted in ({'PROJECT-001': digest(self.genesis)}, None):
+            report, project = self.verify(documents, trusted)
+            self.assertIn(('PROJECT_CHANGED', digest(moved)), [(e['code'], e['subject']) for e in report['errors']])
+            self.assertEqual(self.status(report, moved), 'fail')
+            self.assertEqual((project['accepted_head'], project['head']['spec_sha256']), (None, digest(self.spec)))
+            impact = release_store.impact(store, self.identity, self.step(), report)
+            consumer, = impact['consumers']
+            self.assertEqual((consumer['spec_sha256'], impact['excluded']),
+                             (digest(self.spec), [dict(project_id='PROJECT-003', reason='ALL_RELEASES_INVALID')]))
+            self.assertEqual(sorted(release_store.consumer_heads(store, report)), sorted([digest(self.spec), digest(self.identity)]))
+
+    def test_a_refused_release_never_hides_a_baseline_that_is_not_refused(self):
+        # 1.1.0 is approved, and its baseline 1.0.0 is absent, so it is unknown. Its successor rewords a requirement
+        # that needs one approval and has none: it is refused, though its link is consistent.
+        refused = successor(self.spec, '1.1.1')
+        node = next(n for n in refused['nodes'] if n['id'] == 'REQ-007')
+        node['title'] += ' (reworded)'
+        node['revision'] += 1
+        documents = self.documents[2:] + [refused]
+        store = self.store_of(documents)
+        self.assertEqual(release_store.genesis_of(store)[digest(refused)], digest(self.genesis))
+        for trusted in ({'PROJECT-001': digest(self.genesis)}, None):
+            report, project = self.verify(documents, trusted)
+            self.assertEqual([self.status(report, spec) for spec in (self.spec, refused)], ['unknown', 'fail'])
+            self.assertEqual((project['accepted_head'], project['head']['spec_sha256']), (None, digest(refused)))
+            impact = release_store.impact(store, self.identity, self.step(), report)
+            consumer, = impact['consumers']
+            self.assertEqual((consumer['spec_sha256'], consumer['score'], impact['excluded']), (digest(self.spec), '23.750', []))
+            self.assertEqual(sorted(release_store.consumer_heads(store, report)), sorted([digest(self.spec), digest(self.identity)]))
 
     def test_impact_does_not_depend_on_the_order_of_the_files(self):
         branch = successor(self.genesis, '2.0.0')
         stores = (self.documents + self.competing, self.documents[2:], [self.genesis, self.spec, self.identity, branch],
-                  self.documents[2:] + [self.other_child], [self.genesis, self.spec, self.identity, self.broken(self.spec, '1.2.0')])
+                  self.documents[2:] + [self.other_child], [self.genesis, self.spec, self.identity, self.broken(self.spec, '1.2.0')],
+                  [self.genesis, self.spec, self.identity, self.misnamed()], [self.genesis, self.spec, self.identity, self.moved()])
         for documents in stores:
             for trusted in (None, {'PROJECT-001': digest(self.genesis)}):
                 forward, backward = (release_store.impact(self.store_of(order), self.identity, self.step(), trusted=trusted)

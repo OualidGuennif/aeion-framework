@@ -9,7 +9,7 @@
     "qa/run_checks.py",
     "--tests-only"
   ],
-  "evaluated_at": "2026-12-12T23:36:30.796059+00:00",
+  "evaluated_at": "2026-12-12T23:53:46.566135+00:00",
   "tests": {
     "test_ids": [
       "test_approvals_store_parts.ApprovalPolicy.test_any_number_of_approvers_is_a_valid_policy_when_keys_can_supply_it",
@@ -130,6 +130,9 @@
       "test_release_read_safety.GenesisPins.test_a_pin_that_names_a_held_release_other_than_a_genesis_of_the_project_is_invalid",
       "test_release_read_safety.GenesisPins.test_a_pin_that_names_nothing_held_leaves_the_store_open",
       "test_release_read_safety.GenesisPins.test_a_project_whose_candidates_all_have_invalid_references_is_excluded",
+      "test_release_read_safety.GenesisPins.test_a_refused_release_never_hides_a_baseline_that_is_not_refused",
+      "test_release_read_safety.GenesisPins.test_a_release_that_names_its_baseline_under_another_version_never_hides_it",
+      "test_release_read_safety.GenesisPins.test_a_release_that_succeeds_a_baseline_of_another_project_never_hides_it",
       "test_release_read_safety.GenesisPins.test_a_release_whose_first_absent_ancestor_is_not_the_pin_is_never_examined",
       "test_release_read_safety.GenesisPins.test_a_release_with_invalid_references_never_hides_its_pinned_baseline",
       "test_release_read_safety.GenesisPins.test_a_release_with_invalid_references_never_hides_its_unpinned_baseline",
@@ -278,7 +281,7 @@
       "test_transition_scenarios.TransitionObservations.test_every_transition_scenario_states_both_assertions",
       "test_transition_scenarios.TransitionObservations.test_one_changed_field_is_a_change"
     ],
-    "tests_run": 265,
+    "tests_run": 268,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
@@ -292,7 +295,7 @@
     },
     {
       "path": "api/openapi.json",
-      "sha256": "0049747841a0d220d76155ede2c3ab2f538a8eed51daffbd3f3b21bf7cac7b0e"
+      "sha256": "cc08c9de8a81d71e9cf8365029640e01fa74c6fc20614c5138f9f4f17150c4de"
     },
     {
       "path": "axiom.py",
@@ -388,7 +391,7 @@
     },
     {
       "path": "qa/release_store.py",
-      "sha256": "7098d78359271a7a4c4dad91d2fd24c0a35b20532f0221762404e2294c8e059c"
+      "sha256": "87eae48dcfb3450f827dab4f6b404fd132b92f1a0da82179cafe50c51fd5e300"
     },
     {
       "path": "qa/requirements-qa.txt",
@@ -420,7 +423,7 @@
     },
     {
       "path": "qa/test_release_read_safety.py",
-      "sha256": "2716a66ecb864550505a18d980888f007283c9cb4b2b82891e03c0f5bacc55f0"
+      "sha256": "b4b6c681b2cbed3aa2862ec0095f0e60fff8285849967dddf994eb01fa945c71"
     },
     {
       "path": "qa/test_releases_weights_flags.py",
@@ -498,7 +501,7 @@
   },
   "raw_output": {
     "path": "review/regression-output.txt",
-    "sha256": "6023f7925bda0a70ec698452388d1b18c8d38e5fc0ed4e6a083ccdc1398b7e7f"
+    "sha256": "c8da823f8972d2441ac7a2445be1b814d404768bf033e907a93c97d005da719f"
   },
   "limitations": [
     "Local untrusted producer. Hash consistency does not authenticate this receipt.",
