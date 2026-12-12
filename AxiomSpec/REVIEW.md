@@ -472,7 +472,8 @@ implementation, reviewed and tested by its author rather than an independent ass
   project that holds two geneses is `MULTIPLE_GENESIS` and has no accepted head; a project with one
   genesis keeps its verdict. Each project now reports `genesis`: its digest and whether it is pinned.
 - **Impact stays within the trusted chain.** When no release of a project passes, the impact report
-  takes the preferred head only among the releases that descend from the pin. A project it cannot
+  examines every head of the chain that descends from the pin, held or named by digest, so a higher
+  release on another branch cannot hide a consumer. A project it cannot
   represent is listed in the new `excluded` field with its reason instead of being left out silently;
   the provider itself is never listed.
 - **A Host check on every route.** REST routes now check the `Host` header as the MCP endpoint does:
@@ -484,7 +485,7 @@ implementation, reviewed and tested by its author rather than an independent ass
 
 Neither transport check is authentication. The contract adds `Project.genesis`, `Impact.excluded`, 415 on
 the writes and 421 on every `/v1` operation. The container qualification now sends the JSON content type
-with its uploads. Twelve package tests and six service tests were added: the package suite has 259 tests,
+with its uploads. Fifteen package tests and six service tests were added: the package suite has 262 tests,
 the example 34 and the service 67. No dependency was added.
 
 ## Edition 1.1.9

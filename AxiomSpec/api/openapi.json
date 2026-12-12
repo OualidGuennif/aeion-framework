@@ -3658,11 +3658,12 @@
             "const": "axiomspec-impact/0.1"
           },
           "consumers": {
-            "type": "array"
+            "type": "array",
+            "description": "One entry per examined release and import of the provider, sorted by spec_sha256. A pinned project with no accepted head is examined at every head of its trusted chain, so it may appear once per examined release."
           },
           "excluded": {
             "type": "array",
-            "description": "Projects left out because no release of theirs can stand for them, sorted by project_id: MULTIPLE_GENESIS, two unpinned geneses; INVALID_GENESIS_PIN, a pin that names a held release that is not the project's genesis; TRUSTED_GENESIS_NOT_HELD, no held release descends from the pinned genesis, or no release of the pinned project is held at all. The provider is never listed.",
+            "description": "Projects left out because no release of theirs can stand for them, sorted by project_id: MULTIPLE_GENESIS, two unpinned geneses; INVALID_GENESIS_PIN, a pin that names a held release that is not the project's genesis; TRUSTED_GENESIS_NOT_HELD, no held release descends from the pinned genesis, held or named by digest, or no release of the pinned project is held at all. The provider is never listed.",
             "items": {
               "type": "object",
               "properties": {

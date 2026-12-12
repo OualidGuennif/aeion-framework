@@ -208,12 +208,59 @@ class GenesisPins(unittest.TestCase):
         self.assertEqual(sorted(heads), sorted([digest(self.spec), digest(self.identity)]))  # not the higher 2.0.1
 
     def test_a_pin_that_names_nothing_held_leaves_the_store_open(self):
-        documents = self.documents[2:]  # the ledger's genesis is absent: 1.1.0 cannot be traced to any genesis
+        documents = self.documents[2:]  # the ledger's genesis is absent: 1.1.0 names it by digest, so it is in the pinned chain
         report, project = self.verify(documents, {'PROJECT-001': digest(self.genesis)})
         self.assertEqual((report['status'], report['errors'], project['accepted_head']), ('incomplete', [], None))
         self.assertEqual(project['genesis'], dict(spec_sha256=digest(self.genesis), pinned=True))
         impact = release_store.impact(self.store_of(documents), self.identity, self.step(), trusted={'PROJECT-001': digest(self.genesis)})
-        self.assertEqual(impact['excluded'], [dict(project_id='PROJECT-001', reason='TRUSTED_GENESIS_NOT_HELD')])
+        consumer, = impact['consumers']
+        self.assertEqual((consumer['project_id'], consumer['spec_sha256'], consumer['score'], impact['excluded']),
+                         ('PROJECT-001', digest(self.spec), '23.750', []))
+        # A held successor descends from the absent genesis through held releases only: it is examined in place of 1.1.0.
+        patch = successor(self.spec, '1.1.1')
+        heads = release_store.consumer_heads(self.store_of(documents + [patch]), trusted={'PROJECT-001': digest(self.genesis)})
+        self.assertEqual(sorted(heads), sorted([digest(patch), digest(self.identity)]))
+
+    def test_without_an_accepted_head_every_head_of_the_pinned_chain_is_examined(self):
+        trusted = {'PROJECT-001': digest(self.genesis)}
+        # A second branch from the genesis, at a higher version and without the identity import. 2.0.0 passes its
+        # own checks; 1.2.0 is not one version step after 1.0.0, so it fails them.
+        for branch in (successor(self.genesis, '2.0.0'), successor(self.genesis, '1.2.0')):
+            self.assertEqual(branch['imports'], [])
+            documents = [self.genesis, self.spec, self.identity, branch]  # no approvals: nothing passes
+            report, project = self.verify(documents, trusted)
+            self.assertIsNone(project['accepted_head'])
+            self.assertEqual(project['head']['spec_sha256'], digest(branch))
+            store = self.store_of(documents)
+            heads = release_store.consumer_heads(store, report)
+            self.assertEqual(sorted(heads), sorted([digest(self.spec), digest(branch), digest(self.identity)]))
+            impact = release_store.impact(store, self.identity, self.step(), report)
+            consumer, = impact['consumers']
+            self.assertEqual((consumer['spec_sha256'], consumer['score'], impact['excluded']), (digest(self.spec), '23.750', []))
+        self.assertIn('REFERENCE_ERRORS', [e['code'] for e in report['errors'] if e['subject'] == digest(branch)])
+
+    def test_a_release_whose_first_absent_ancestor_is_not_the_pin_is_never_examined(self):
+        trusted = {'PROJECT-001': digest(self.genesis)}
+        # Its baseline 1.1.0 is absent, and nothing held shows that 1.1.0 descends from the pinned genesis.
+        stray = successor(self.spec, '1.1.1')
+        self.assertEqual([i['project_id'] for i in stray['imports']], ['PROJECT-002'])
+        store = self.store_of([self.identity, stray])
+        self.assertEqual(list(release_store.consumer_heads(store, trusted=trusted)), [digest(self.identity)])
+        impact = release_store.impact(store, self.identity, self.step(), trusted=trusted)
+        self.assertEqual((impact['consumers'], impact['excluded']), ([], [dict(project_id='PROJECT-001', reason='TRUSTED_GENESIS_NOT_HELD')]))
+        # Beside a release that names the pin, it is still left out.
+        store = self.store_of(self.documents[2:] + [self.other_child])
+        self.assertEqual(sorted(release_store.consumer_heads(store, trusted=trusted)), sorted([digest(self.spec), digest(self.identity)]))
+
+    def test_impact_does_not_depend_on_the_order_of_the_files(self):
+        branch = successor(self.genesis, '2.0.0')
+        stores = (self.documents + self.competing, self.documents[2:], [self.genesis, self.spec, self.identity, branch],
+                  self.documents[2:] + [self.other_child])
+        for documents in stores:
+            for trusted in (None, {'PROJECT-001': digest(self.genesis)}):
+                forward, backward = (release_store.impact(self.store_of(order), self.identity, self.step(), trusted=trusted)
+                                     for order in (documents, documents[::-1]))
+                self.assertEqual(forward, backward)
 
     def test_a_pin_of_a_project_with_no_held_release_leaves_the_store_incomplete(self):
         absent = dict(project_id='PROJECT-099', pinned_genesis='a' * 64)

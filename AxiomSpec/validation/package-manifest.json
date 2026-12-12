@@ -8,8 +8,8 @@
     },
     {
       "path": "REVIEW.md",
-      "sha256": "086c942b2f5d9b30c770563428fb97a2de315c6d4d6e1d440e19d2d7b2a7269b",
-      "bytes": 69383
+      "sha256": "d131698e9b1e74f355cdaa1790cbc629c566b39b7261465f43142cfd6d5a1891",
+      "bytes": 69458
     },
     {
       "path": "RULE_INDEX.md",
@@ -23,8 +23,8 @@
     },
     {
       "path": "api/openapi.json",
-      "sha256": "00a25679a2d726da7df97ac51999cef578081d43085c1c2f535333f490a48c6e",
-      "bytes": 115264
+      "sha256": "304ace5e2e97f60ca49560fdbd45a148693ff81be190f2cc07f2536a6fdce901",
+      "bytes": 115532
     },
     {
       "path": "axiom.py",
@@ -83,8 +83,8 @@
     },
     {
       "path": "docs/10_LIFECYCLE_AND_CHANGE_CONTROL.md",
-      "sha256": "ece866e4fdb2498f2a2a2e19cf1264ab955f91d1abb4ca9176ef4c2115d71800",
-      "bytes": 16361
+      "sha256": "87aabc7bc0a77da4d4fbdc78d46c8a19ce73c21df0d614c37c8c044bfd95b0dc",
+      "bytes": 16510
     },
     {
       "path": "docs/11_RISK_SECURITY_AND_EXTENSIONS.md",
@@ -243,8 +243,8 @@
     },
     {
       "path": "qa/release_store.py",
-      "sha256": "92f2c759d28f340542f4ab6c0a8763e62e30e4e3397bdfd41caeee8c3185e10b",
-      "bytes": 28730
+      "sha256": "f52d42cd9976454ad73a09918767f0c45506a1b8e74d74cf756a207960cc1f4b",
+      "bytes": 29631
     },
     {
       "path": "qa/requirements-qa.txt",
@@ -283,8 +283,8 @@
     },
     {
       "path": "qa/test_release_read_safety.py",
-      "sha256": "5eb5a72e106938bca11755bb5b8ce7ebad65866aa23b09b3a192c7222c2a9eaf",
-      "bytes": 22524
+      "sha256": "9ee059776c0187943d36af12f133a9a57e68bd9bd195219b7ed1ea24473067f8",
+      "bytes": 26151
     },
     {
       "path": "qa/test_releases_weights_flags.py",
@@ -363,13 +363,13 @@
     },
     {
       "path": "review/regression-output.txt",
-      "sha256": "dcd20ce2a7b2ee8888b8a61eb9732a94daea5c4b30010d8e18d70f662e156fb7",
-      "bytes": 39352
+      "sha256": "8264b19187104da4bf430697e7881e0a12666ddb06271c6c54dfc37158d97fe4",
+      "bytes": 39896
     },
     {
       "path": "review/regression-run.json",
-      "sha256": "f52b3d02b34626d1ce4df0a611efe2101470264e9259e26129a2008e1d023d43",
-      "bytes": 33493
+      "sha256": "7d045a12bab9525330f3e7819f49165f0565ac16d373d0d9fcfed37b556a437e",
+      "bytes": 33834
     },
     {
       "path": "schemas/approvals.schema.json",

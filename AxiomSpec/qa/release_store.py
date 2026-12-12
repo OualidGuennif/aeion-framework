@@ -189,16 +189,22 @@ def parse_pins(texts):
 
 
 def genesis_of(store):
-    """The genesis each held release descends from: digest -> genesis digest, or None when an ancestor is not held.
+    """Where the chain of each held release starts, as far as the store shows: digest -> digest, or None.
 
-    Iterative, and each release is walked once, so a long chain costs neither recursion nor repeated walks.
+    The start is the held genesis of the chain, or else the digest of its first ancestor that is not held,
+    named by its child. A chain is linked by digest, so a release that names an absent genesis descends from it.
+    None marks a cycle. Iterative, and each release is walked once, so a long chain costs neither recursion
+    nor repeated walks.
     """
     found = {}
     for start in store.releases:
         chain, key = [], start
         while key not in found:
             spec = store.releases.get(key)
-            if spec is None or key in chain:
+            if spec is None:
+                root = key
+                break
+            if key in chain:
                 root = None
                 break
             chain.append(key)
@@ -357,11 +363,13 @@ def verify(store, trusted=None):
 
 
 def trusted_heads(store, report):
-    """The release that stands for each project, and the projects left out: (project id -> digest, excluded).
+    """The releases that stand for each project, and the projects left out: (project id -> digests, excluded).
 
-    It is the accepted head. When none passes, it is the preferred head, but never one outside the trusted
-    chain: for a pinned project, the preferred head of the releases that descend from the pin; a project
-    with two unpinned geneses, or with no held release under its pin or none at all, is left out with the reason.
+    It is the accepted head alone. When none passes, an unpinned project is represented by its preferred head,
+    and a pinned project by every head of its trusted chain: the releases that descend from the pinned genesis,
+    held or named by digest, and that no other release of that chain names as its baseline. None is preferred
+    over another, so a higher release on one branch cannot hide another branch. A project with two unpinned
+    geneses, or with no held release under its pin or none at all, is left out with the reason.
     """
     refused = {(e['code'], e['subject']) for e in report['errors']}
     roots = genesis_of(store)
@@ -369,11 +377,11 @@ def trusted_heads(store, report):
     for project in report['projects']:
         project_id = project['project_id']
         if project['accepted_head'] is not None:
-            chosen[project_id] = project['accepted_head']['spec_sha256']
+            chosen[project_id] = [project['accepted_head']['spec_sha256']]
         elif ('MULTIPLE_GENESIS', project_id) in refused:
             excluded.append(dict(project_id=project_id, reason='MULTIPLE_GENESIS'))
         elif not project['genesis']['pinned']:
-            chosen[project_id] = project['head']['spec_sha256']
+            chosen[project_id] = [project['head']['spec_sha256']]
         elif ('INVALID_GENESIS_PIN', project_id) in refused:
             excluded.append(dict(project_id=project_id, reason='INVALID_GENESIS_PIN'))
         else:
@@ -383,7 +391,7 @@ def trusted_heads(store, report):
             named = {spec['release']['previous']['spec_sha256'] for spec in chain.values() if spec['release']['previous']}
             heads = sorted(((key, spec) for key, spec in chain.items() if key not in named), key=head_order)
             if heads:
-                chosen[project_id] = heads[0][0]
+                chosen[project_id] = [key for key, _ in heads]
             else:
                 excluded.append(dict(project_id=project_id, reason='TRUSTED_GENESIS_NOT_HELD'))
     excluded += [dict(project_id=m['project_id'], reason='TRUSTED_GENESIS_NOT_HELD') for m in report['missing_projects']]
@@ -391,14 +399,14 @@ def trusted_heads(store, report):
 
 
 def consumer_heads(store, report=None, trusted=None):
-    """The release of each project that others are measured against: digest -> specification.
+    """The releases of each project that others are measured against: digest -> specification.
 
     It is the accepted head, the highest release that passes. A refused or unapproved release never stands
-    for its project while an accepted one exists; the preferred head is used only when none passes, and
-    only within the trusted chain (see trusted_heads).
+    for its project while an accepted one exists. When none passes, an unpinned project gives its preferred
+    head and a pinned project every head of its trusted chain (see trusted_heads).
     """
     chosen, _ = trusted_heads(store, report or verify(store, trusted))
-    return {key: store.releases[key] for key in chosen.values()}
+    return {key: store.releases[key] for keys in chosen.values() for key in keys}
 
 
 def impact(store, baseline, candidate, report=None, trusted=None):
@@ -425,7 +433,8 @@ def impact(store, baseline, candidate, report=None, trusted=None):
     withdrawn = set(baseline['exports']) - set(candidate['exports'])
     chosen, excluded = trusted_heads(store, report or verify(store, trusted))
     consumers = []
-    for key, spec in sorted((key, store.releases[key]) for key in chosen.values()):
+    # A pinned project with no accepted head gives one entry per examined release and import.
+    for key, spec in sorted((key, store.releases[key]) for keys in chosen.values() for key in keys):
         if spec['project']['id'] == provider:
             continue
         index = release_diff.Index(spec)
@@ -460,8 +469,10 @@ def impact(store, baseline, candidate, report=None, trusted=None):
                 comparison=comparison['status'], required_step=comparison['required_step'], consumers=consumers,
                 # The provider is never its own consumer: its baseline and candidate are supplied apart from the store.
                 excluded=[e for e in excluded if e['project_id'] != provider],
-                limitations=['Only one release of each project in the supplied store is examined: its accepted head, or its preferred head when no release passes.',
-                             'A preferred head is taken only from the trusted chain. A project with two unpinned geneses, or with no held release under its pinned genesis, '
+                limitations=['When a release of a project in the supplied store passes, only one release of it is examined: its accepted head.',
+                             'When none passes, a pinned project is examined at every head of its trusted chain, and an unpinned project at its preferred head. '
+                             'A release descends from a pinned genesis when it names it by digest, held or not.',
+                             'A project with two unpinned geneses, or with no held release that descends from its pinned genesis, '
                              'is left out and listed in excluded: none of its releases can stand for it.',
                              'A consumer pinned to a release other than this baseline is reached by this step and by every step before it; compare from its pin for the full effect.',
                              'Only declared uses are followed. An undeclared dependency on the provider is not found.'])
