@@ -1,4 +1,4 @@
-"""Bound admission and request bodies before REST or MCP parses untrusted input."""
+"""Check the Host, then bound admission and request bodies, before REST or MCP parses untrusted input."""
 import json
 import threading
 
@@ -8,7 +8,9 @@ from starlette.responses import Response
 from .service import MAX_BODY_BYTES, QueryError
 
 TITLES = {400: 'Invalid request', 404: 'Not found', 405: 'Method not allowed', 408: 'Request timeout', 409: 'Conflict',
-          413: 'Body too large', 422: 'Invalid document', 500: 'Internal error', 503: 'Service unavailable'}
+          413: 'Body too large', 415: 'Unsupported media type', 421: 'Misdirected request', 422: 'Invalid document',
+          500: 'Internal error', 503: 'Service unavailable'}
+PROBES = ('/health/live', '/health/ready')
 
 
 def problem(error):
@@ -18,6 +20,33 @@ def problem(error):
     if error.status == 503:
         headers['Retry-After'] = '1'
     return Response(json.dumps(body), status_code=error.status, media_type='application/problem+json', headers=headers)
+
+
+def host_allowed(host, allowed):
+    """An exact `host[:port]` entry, or a `base:*` entry for `base` with any port: the matching of the MCP transport."""
+    base, _, port = host.rpartition(':')
+    return any(host == entry or (entry.endswith(':*') and base == entry[:-2] and port.isdigit() and port.isascii())
+               for entry in allowed)
+
+
+class HostCheck:
+    """Answer only under a Host the service was told to expect, on every route but the health probes.
+
+    Probes are exempt: an orchestrator may address a container by its pod address. Outermost, so a request
+    under another Host takes no admission slot and has no body read.
+    """
+
+    def __init__(self, app, allowed_hosts):
+        self.app, self.allowed = app, tuple(allowed_hosts)
+
+    async def __call__(self, scope, receive, send):
+        if scope['type'] != 'http' or (scope['method'] == 'GET' and scope['path'] in PROBES):
+            return await self.app(scope, receive, send)
+        hosts = [value for name, value in scope['headers'] if name.lower() == b'host']
+        if len(hosts) != 1 or not host_allowed(hosts[0].decode('latin-1'), self.allowed):
+            error = QueryError('INVALID_HOST', 'This service does not answer under that Host; add it with --allowed-host.', 421)
+            return await problem(error)(scope, receive, send)
+        return await self.app(scope, receive, send)
 
 
 class RequestLimits:
@@ -30,7 +59,7 @@ class RequestLimits:
         self.slots = threading.BoundedSemaphore(max_inflight)
 
     async def __call__(self, scope, receive, send):
-        if scope['type'] != 'http' or (scope['method'] == 'GET' and scope['path'] in ('/health/live', '/health/ready')):
+        if scope['type'] != 'http' or (scope['method'] == 'GET' and scope['path'] in PROBES):
             return await self.app(scope, receive, send)
 
         async def reject(error):

@@ -187,6 +187,8 @@ def main(arguments=None):
     store_checker = commands.add_parser('verify-store', help='verify release chains, approvals and imports from files')
     store_checker.add_argument('paths', type=Path, nargs='+', help='release/approval files or store directories')
     store_checker.add_argument('--json', action='store_true', help='emit the full reference store report as JSON')
+    store_checker.add_argument('--trusted-genesis', action='append', default=[], metavar='PROJECT=DIGEST',
+                               help='the genesis digest trusted for a project, received through a trusted channel; repeat per project')
     options = parser.parse_args(arguments)
     if sys.version_info < MIN_PYTHON:
         print('AxiomSpec needs Python 3.14 or later', file=sys.stderr)
@@ -196,7 +198,7 @@ def main(arguments=None):
             for path in options.paths:
                 if not path.exists():
                     raise ValueError(f'Store path does not exist: {path}')
-            report = release_store.verify(release_store.load(options.paths))
+            report = release_store.verify(release_store.load(options.paths), release_store.parse_pins(options.trusted_genesis))
             if options.json:
                 print(json.dumps(report, ensure_ascii=False, indent=2))
             else:

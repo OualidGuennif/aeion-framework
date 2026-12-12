@@ -110,6 +110,15 @@ test_retire_remove_and_set (test_graph_queries.Propose.test_retire_remove_and_se
 test_the_service_owns_the_revision (test_graph_queries.Propose.test_the_service_owns_the_revision) ... ok
 test_a_file_or_symbol_leads_to_its_requirements (test_graph_queries.Trace.test_a_file_or_symbol_leads_to_its_requirements) ... ok
 test_an_object_leads_to_its_code_and_tests (test_graph_queries.Trace.test_an_object_leads_to_its_code_and_tests) ... ok
+test_a_malformed_pin_is_refused (test_release_read_safety.GenesisPins.test_a_malformed_pin_is_refused) ... ok
+test_a_pin_fails_every_other_genesis_and_its_descendants (test_release_read_safety.GenesisPins.test_a_pin_fails_every_other_genesis_and_its_descendants) ... ok
+test_a_pin_that_names_a_held_release_other_than_a_genesis_of_the_project_is_invalid (test_release_read_safety.GenesisPins.test_a_pin_that_names_a_held_release_other_than_a_genesis_of_the_project_is_invalid) ... ok
+test_a_pin_that_names_nothing_held_leaves_the_store_open (test_release_read_safety.GenesisPins.test_a_pin_that_names_nothing_held_leaves_the_store_open) ... ok
+test_a_single_genesis_unpinned_is_reported_and_changes_nothing (test_release_read_safety.GenesisPins.test_a_single_genesis_unpinned_is_reported_and_changes_nothing) ... ok
+test_the_command_line_takes_repeated_pins (test_release_read_safety.GenesisPins.test_the_command_line_takes_repeated_pins) ... ok
+test_the_verdict_does_not_depend_on_the_order_of_the_files (test_release_read_safety.GenesisPins.test_the_verdict_does_not_depend_on_the_order_of_the_files) ... ok
+test_two_unpinned_geneses_leave_the_project_without_an_accepted_head (test_release_read_safety.GenesisPins.test_two_unpinned_geneses_leave_the_project_without_an_accepted_head) ... ok
+test_without_an_accepted_head_a_pinned_project_falls_back_only_within_its_chain (test_release_read_safety.GenesisPins.test_without_an_accepted_head_a_pinned_project_falls_back_only_within_its_chain) ... ok
 test_comments_survive_an_incomplete_python_edit_without_guessing_docstrings (test_release_read_safety.PythonAnnotations.test_comments_survive_an_incomplete_python_edit_without_guessing_docstrings) ... ok
 test_only_comments_and_actual_docstrings_are_annotations (test_release_read_safety.PythonAnnotations.test_only_comments_and_actual_docstrings_are_annotations) ... ok
 test_a_lookup_never_returns_an_oversized_statement_or_content (test_release_read_safety.ReadBudgets.test_a_lookup_never_returns_an_oversized_statement_or_content) ... ok
@@ -247,6 +256,6 @@ test_every_transition_scenario_states_both_assertions (test_transition_scenarios
 test_one_changed_field_is_a_change (test_transition_scenarios.TransitionObservations.test_one_changed_field_is_a_change) ... ok
 
 ----------------------------------------------------------------------
-Ran 247 tests in 23.857s
+Ran 256 tests in 76.173s
 
 OK

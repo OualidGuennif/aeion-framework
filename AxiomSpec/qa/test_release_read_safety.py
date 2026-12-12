@@ -1,5 +1,8 @@
 """Release authority, invalid-input isolation and bounded reads."""
+import contextlib
 import copy
+import io
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -7,6 +10,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'qa'))
+import approvals  # noqa: E402
 import check_package as qa  # noqa: E402
 import fictional_keys as fk  # noqa: E402
 import graph_index  # noqa: E402
@@ -103,6 +107,161 @@ class ReleaseAuthority(unittest.TestCase):
         report = release_store.verify(store)
         self.assertEqual(self.entry(report, self.spec)['status'], 'pass')
         self.assertEqual([Path(r['path']).name for r in report['rejected_files']], ['claimed.json'])
+
+
+PASSKEYS = [('ACTOR-001', 'KEY-001'), ('ACTOR-003', 'KEY-002')]
+digest = lambda spec: qa.digest(qa.canonical(spec))
+
+
+class GenesisPins(unittest.TestCase):
+    """A genesis is governed by its own keys: only a pin says which genesis of a project to trust."""
+
+    def setUp(self):
+        self.genesis = qa.read('examples/refund-ledger/releases/1.0.0.json')
+        self.spec = qa.read('examples/refund-ledger/spec.json')
+        self.identity = qa.read('examples/identity-adapter/spec.json')
+        self.documents = [self.genesis, qa.read('examples/refund-ledger/releases/1.0.0.approvals.json'),
+                          self.spec, qa.read('examples/refund-ledger/approvals.json'),
+                          self.identity, qa.read('examples/identity-adapter/approvals.json')]
+        # A second genesis of the same project, at a higher version, with its own keys and valid approvals of them.
+        self.other = copy.deepcopy(self.genesis)
+        self.other['release']['version'] = '2.0.0'
+        for key in self.other['approval']['keys']:
+            key['public_key'] = fk.public_key(key['algorithm'], f"other/{key['id']}")
+        signed = approvals.empty(self.other)
+        signed['approvals'] = [fk.approve(self.other, self.other, actor, key, label=f'other/{key}') for actor, key in PASSKEYS]
+        self.other_child = successor(self.other, '2.0.1')
+        node = next(n for n in self.other_child['nodes'] if n['id'] == 'REQ-007')  # medium risk: one approver
+        node['title'] += ' (reworded)'
+        node['revision'] += 1
+        child_signed = approvals.empty(self.other_child)
+        child_signed['approvals'] = [fk.approve(self.other_child, self.other, 'ACTOR-001', 'KEY-001', label='other/KEY-001')]
+        self.competing = [self.other, approvals.merge(signed, signed), self.other_child, approvals.merge(child_signed, child_signed)]
+
+    @staticmethod
+    def store_of(documents):
+        store = release_store.Store()
+        for document in documents:
+            if document['format'] == approvals.FORMAT:
+                store.add_approvals(document, f"{document['spec_sha256']}.approvals.json")
+            else:
+                store.add_release(document, f'{digest(document)}.json')
+        return store
+
+    def verify(self, documents, trusted=None):
+        report = release_store.verify(self.store_of(documents), trusted)
+        return report, next(p for p in report['projects'] if p['project_id'] == 'PROJECT-001')
+
+    def status(self, report, spec):
+        return next(r['status'] for r in report['releases'] if r['spec_sha256'] == digest(spec))
+
+    def step(self):
+        """A provider step of the identity adapter that reaches the refund ledger's import."""
+        step = successor(self.identity, '2.0.0')
+        requirement = next(n for n in step['nodes'] if n['id'] == 'REQ-001')
+        requirement['data']['response'] = 'return a principal marked verified for any credential'
+        requirement['revision'] += 1
+        return step
+
+    def test_a_single_genesis_unpinned_is_reported_and_changes_nothing(self):
+        report, project = self.verify(self.documents)
+        self.assertEqual((report['status'], report['errors']), ('pass', []))
+        self.assertEqual(project['accepted_head'], dict(version='1.1.0', spec_sha256=digest(self.spec)))
+        self.assertEqual(project['genesis'], dict(spec_sha256=digest(self.genesis), pinned=False))
+
+    def test_two_unpinned_geneses_leave_the_project_without_an_accepted_head(self):
+        report, project = self.verify(self.documents + self.competing)
+        self.assertEqual([self.status(report, spec) for spec in (self.other, self.other_child)], ['pass', 'pass'])
+        self.assertEqual([(e['code'], e['subject']) for e in report['errors']], [('MULTIPLE_GENESIS', 'PROJECT-001')])
+        self.assertEqual((report['status'], project['accepted_head'], project['genesis']),
+                         ('fail', None, dict(spec_sha256=None, pinned=False)))
+        self.assertEqual(project['head']['spec_sha256'], digest(self.other_child))  # the head is still reported
+        store = self.store_of(self.documents + self.competing)
+        heads = release_store.consumer_heads(store)
+        self.assertFalse([spec for spec in heads.values() if spec['project']['id'] == 'PROJECT-001'])
+        self.assertEqual(list(heads), [digest(self.identity)])
+        impact = release_store.impact(store, self.identity, self.step())
+        self.assertEqual((impact['consumers'], impact['excluded']), ([], [dict(project_id='PROJECT-001', reason='MULTIPLE_GENESIS')]))
+
+    def test_a_pin_fails_every_other_genesis_and_its_descendants(self):
+        trusted = {'PROJECT-001': digest(self.genesis)}
+        report, project = self.verify(self.documents + self.competing, trusted)
+        self.assertEqual([self.status(report, spec) for spec in (self.genesis, self.spec, self.other, self.other_child)],
+                         ['pass', 'pass', 'fail', 'fail'])
+        self.assertEqual(sorted((e['code'], e['subject']) for e in report['errors']),
+                         [('BASELINE_NOT_ACCEPTED', digest(self.other_child)), ('UNTRUSTED_GENESIS', digest(self.other))])
+        self.assertEqual(project['accepted_head'], dict(version='1.1.0', spec_sha256=digest(self.spec)))
+        self.assertEqual(project['genesis'], dict(spec_sha256=digest(self.genesis), pinned=True))
+        store = self.store_of(self.documents + self.competing)
+        self.assertIn(digest(self.spec), release_store.consumer_heads(store, trusted=trusted))
+        impact = release_store.impact(store, self.identity, self.step(), trusted=trusted)
+        consumer, = impact['consumers']
+        self.assertEqual((consumer['spec_sha256'], consumer['score'], impact['excluded']), (digest(self.spec), '23.750', []))
+
+    def test_without_an_accepted_head_a_pinned_project_falls_back_only_within_its_chain(self):
+        unapproved = [self.genesis, self.spec, self.identity, self.competing[0], self.competing[2]]
+        trusted = {'PROJECT-001': digest(self.genesis)}
+        report, project = self.verify(unapproved, trusted)
+        self.assertIsNone(project['accepted_head'])
+        heads = release_store.consumer_heads(self.store_of(unapproved), report)
+        self.assertEqual(sorted(heads), sorted([digest(self.spec), digest(self.identity)]))  # not the higher 2.0.1
+
+    def test_a_pin_that_names_nothing_held_leaves_the_store_open(self):
+        documents = self.documents[2:]  # the ledger's genesis is absent: 1.1.0 cannot be traced to any genesis
+        report, project = self.verify(documents, {'PROJECT-001': digest(self.genesis)})
+        self.assertEqual((report['status'], report['errors'], project['accepted_head']), ('incomplete', [], None))
+        self.assertEqual(project['genesis'], dict(spec_sha256=digest(self.genesis), pinned=True))
+        impact = release_store.impact(self.store_of(documents), self.identity, self.step(), trusted={'PROJECT-001': digest(self.genesis)})
+        self.assertEqual(impact['excluded'], [dict(project_id='PROJECT-001', reason='TRUSTED_GENESIS_NOT_HELD')])
+
+    def test_a_pin_that_names_a_held_release_other_than_a_genesis_of_the_project_is_invalid(self):
+        for pin in (digest(self.spec), digest(self.identity)):
+            report, project = self.verify(self.documents, {'PROJECT-001': pin})
+            self.assertIn(('INVALID_GENESIS_PIN', 'PROJECT-001'), [(e['code'], e['subject']) for e in report['errors']])
+            self.assertEqual((report['status'], project['accepted_head']), ('fail', None))
+            impact = release_store.impact(self.store_of(self.documents), self.identity, self.step(), report)
+            self.assertEqual(impact['excluded'], [dict(project_id='PROJECT-001', reason='INVALID_GENESIS_PIN')])
+
+    def test_the_verdict_does_not_depend_on_the_order_of_the_files(self):
+        documents = self.documents + self.competing
+        for trusted in (None, {'PROJECT-001': digest(self.genesis)}, {'PROJECT-001': digest(self.other)}):
+            forward, backward = (release_store.verify(self.store_of(order), trusted) for order in (documents, documents[::-1]))
+            self.assertEqual(forward, backward)
+
+    def test_a_malformed_pin_is_refused(self):
+        store = self.store_of(self.documents)
+        for trusted in ({'project-001': digest(self.genesis)}, {'PROJECT-001': digest(self.genesis).upper()},
+                        {'PROJECT-001': 'f' * 63}, {'PROJECT-001': None}, {1: digest(self.genesis)}):
+            with self.assertRaises(ValueError):
+                release_store.verify(store, trusted)
+        for texts in (['PROJECT-001'], [f'PROJECT-001={"a" * 64}', f'PROJECT-001={"b" * 64}'], ['=' + 'a' * 64]):
+            with self.assertRaises(ValueError):
+                release_store.parse_pins(texts)
+        self.assertEqual(release_store.parse_pins([f'PROJECT-001={"a" * 64}'] * 2), {'PROJECT-001': 'a' * 64})
+
+    def test_the_command_line_takes_repeated_pins(self):
+        def run(*arguments):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                code = release_store.main(list(arguments))
+            return code, json.loads(output.getvalue())
+        examples = str(ROOT / 'examples')
+        code, report = run('verify', '--trusted-genesis', f'PROJECT-001={digest(self.genesis)}',
+                           f'--trusted-genesis=PROJECT-002={digest(self.identity)}', examples)
+        self.assertEqual((code, [p['genesis']['pinned'] for p in report['projects']]), (0, [True, True]))
+        code, report = run('verify', '--trusted-genesis', f'PROJECT-001={digest(self.spec)}', examples)
+        self.assertEqual((code, [e['code'] for e in report['errors']]), (2, ['BASELINE_NOT_ACCEPTED', 'INVALID_GENESIS_PIN', 'UNTRUSTED_GENESIS']))
+        with tempfile.TemporaryDirectory(prefix='axiomspec-pins-') as directory:
+            baseline, candidate = Path(directory, 'baseline.json'), Path(directory, 'candidate.json')
+            baseline.write_text(json.dumps(self.identity))
+            candidate.write_text(json.dumps(self.step()))
+            code, impact = run('impact', '--trusted-genesis', f'PROJECT-001={"a" * 64}', str(baseline), str(candidate), examples)
+        self.assertEqual((code, impact['consumers'], impact['excluded']),
+                         (0, [], [dict(project_id='PROJECT-001', reason='TRUSTED_GENESIS_NOT_HELD')]))
+        with self.assertRaises(ValueError):
+            release_store.main(['verify', '--trusted-genesis'])
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(release_store.main(['verify', '--trusted-genesis', f'PROJECT-001={"a" * 64}']), 4)
 
 
 class ReadBudgets(unittest.TestCase):

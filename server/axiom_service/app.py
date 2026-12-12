@@ -19,7 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import mcp_tools
-from .http_limits import RequestLimits, problem
+from .http_limits import HostCheck, RequestLimits, problem
 from .service import EDITION, MAX_BODY_BYTES, PACKAGE, QueryError, Service, strict_json
 
 IMMUTABLE = 'public, max-age=31536000, immutable'
@@ -48,6 +48,20 @@ def required(request, name):
     return value
 
 
+def declares_json(request):
+    """One Content-Type, application/json, with at most a UTF-8 charset.
+
+    Every write is JSON. Requiring it to say so also means a browser page on another origin cannot send a
+    write without a CORS preflight, which this service never grants.
+    """
+    declared = request.headers.getlist('content-type')
+    if len(declared) != 1:
+        return False
+    media, *parameters = declared[0].split(';')
+    return media.strip().lower() == 'application/json' and all(
+        part.replace(' ', '').lower() in ('charset=utf-8', 'charset="utf-8"') for part in parameters if part.strip())
+
+
 def routing_problem(request, error):
     """A path the service does not serve, or a method it does not take there, as a problem document too."""
     code = {404: 'NOT_FOUND', 405: 'METHOD_NOT_ALLOWED'}.get(error.status_code, 'INVALID_PARAMETER')
@@ -71,6 +85,7 @@ def create_app(service, allowed_hosts=(), max_inflight=32, body_timeout=15, allo
 
     app = FastAPI(title='AxiomSpec service', version=EDITION, openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan)
     app.add_middleware(RequestLimits, max_inflight=max_inflight, body_timeout=body_timeout)
+    app.add_middleware(HostCheck, allowed_hosts=hosts)  # added last, so it runs first: before any slot or body read
     app.add_exception_handler(QueryError, lambda request, error: problem(error))
     app.add_exception_handler(StarletteHTTPException, routing_problem)
     # Any other exception is a defect of the service. The caller still receives a problem document.
@@ -97,7 +112,9 @@ def create_app(service, allowed_hosts=(), max_inflight=32, body_timeout=15, allo
         return digest != 'current' and not service.reads_code
 
     async def body_of(request):
-        """The request body as strict JSON within the size of one store file."""
+        """The request body as strict JSON within the size of one store file. A body not declared as JSON is not parsed."""
+        if not declares_json(request):
+            raise QueryError('UNSUPPORTED_MEDIA_TYPE', 'A write takes a JSON body: send Content-Type: application/json', 415)
         too_large = QueryError('PAYLOAD_TOO_LARGE', f'A body is at most {MAX_BODY_BYTES} bytes; send the compact form, '
                                'or place a larger release in the store as parts', 413)
         declared = request.headers.get('content-length', '')

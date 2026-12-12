@@ -2,7 +2,7 @@
 
 A format for product specifications that a program can check, with stable IDs, typed links, bounded constraints and evidence from executed tests.
 
-**Edition 1.1.9 · 12 November 2026**
+**Edition 1.1.10 · 12 December 2026**
 Specification format: `axiomspec/0.3` · Profile: `AX-CORE-0.3` · Report format: `axiomspec-report/0.4`.
 
 This package holds the contracts for a local requirements workflow and what an implementation needs to follow them: JSON schemas, a worked example with a reference implementation and executed tests, reference checks for releases, approvals and a release store, a service interface with reference queries, migrations from formats 0.1 and 0.2, and the QA that checks the package itself. The local `axiom.py` command checks a supplied specification and generates its Markdown reading view. It does not implement the full product-phase engine or a runner adapter, and the queries are reference code. [aeion-factory](https://github.com/OualidGuennif/aeion-factory) has an engine built from edition 0.3.0 of these contracts; it reads format 0.1, and this package's QA does not test it.
@@ -93,6 +93,8 @@ Edition 1.1.8 reports an unreadable source directory instead of silently droppin
 
 Edition 1.1.9 fixes recovery after a reader blocks the reference ledger's commit. The failed operation now rolls back its refund and audit row, and the connection can retry after the reader releases its lock. The [change record](REVIEW.md#edition-119) has the details.
 
+Edition 1.1.10 lets an operator pin the trusted genesis of each project with `--trusted-genesis PROJECT=DIGEST`. With a pin, every other genesis of the project fails; without one, a project that holds two geneses has no accepted head, and impact lists the projects it leaves out. The service now checks the `Host` header on REST as it does on MCP, and a write must declare `application/json`. The [change record](REVIEW.md#edition-1110) has the details.
+
 ## Commands
 
 With the QA dependencies installed, run these from the package directory:
@@ -112,7 +114,7 @@ python3 axiom.py verify-store examples --json
 
 `compare` checks both inputs, then runs the G14 comparison: changed IDs, the version step, compatibility errors and the risk score. It prints JSON by default, and `--format markdown` gives a report to read. A comparison that fails G14 is still printed, with exit code 2. If an input fails its checks, you get the check report and code 2, and in Markdown mode that report goes to stderr and no file is created.
 
-`verify-store` takes files or directories and checks release chains, signatures, approval policies and pinned imports. It prints a summary, with what is missing for each incomplete release, and `--json` gives the full report. It exits with 0 on pass, 2 on fail, 3 when something is missing (an ancestor or a provider, for instance, or any release at all) and 4 when a path cannot be read. A pass says nothing about product readiness or about who holds a key.
+`verify-store` takes files or directories and checks release chains, signatures, approval policies and pinned imports. It prints a summary, with what is missing for each incomplete release, and `--json` gives the full report. `--trusted-genesis PROJECT=DIGEST`, once per project, pins the genesis digest your organization trusts; without a pin, a project that holds two geneses fails. It exits with 0 on pass, 2 on fail, 3 when something is missing (an ancestor or a provider, for instance, or any release at all) and 4 when a path cannot be read. A pass says nothing about product readiness or about who holds a key.
 
 `check`, `markdown` and `compare` accept a specification or a parts manifest. All four commands work from any directory and write to stdout, or with `--output` to a new file. They never overwrite a file and never write into the store. When `compare` or `verify-store` fails to process its input in JSON mode, the error has the format `axiomspec-cli-error/0.1`.
 

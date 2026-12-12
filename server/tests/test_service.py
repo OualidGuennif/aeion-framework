@@ -42,6 +42,8 @@ LEDGER = PACKAGE / 'examples/refund-ledger'
 CONTRACT = json.loads((PACKAGE / 'api/openapi.json').read_text())
 APP = 'examples/refund-ledger/app/ledger.py'
 PASSKEYS = [('ACTOR-001', 'KEY-001'), ('ACTOR-003', 'KEY-002')]
+LOCAL = 'http://127.0.0.1:8787'  # a Host the service accepts; the test client's default `testserver` is not one
+JSON = {'Content-Type': 'application/json'}
 load = lambda path: json.loads(Path(path).read_text())
 
 
@@ -63,8 +65,8 @@ class Case(unittest.TestCase):
     def sandbox(self):
         return Service([self.store], snapshot=self.head, repository=PACKAGE, include=['examples/refund-ledger'])
 
-    def client(self, service):
-        client = TestClient(create_app(service))
+    def client(self, service, **options):
+        client = TestClient(create_app(service, **options), base_url=LOCAL)
         client.__enter__()
         self.addCleanup(client.__exit__, None, None, None)
         return client
@@ -221,7 +223,8 @@ class Organization(Case):
                          [('PROJECT-001', '1.0.0'), ('PROJECT-001', '1.1.0'), ('PROJECT-002', '1.0.0')])
         project = valid('Project', self.get('/v1/projects/PROJECT-001'))
         self.assertEqual(project, dict(project_id='PROJECT-001', head=dict(version='1.1.0', spec_sha256=self.head),
-                                       accepted_head=dict(version='1.1.0', spec_sha256=self.head), tied_heads=[], orphaned_heads=[],
+                                       accepted_head=dict(version='1.1.0', spec_sha256=self.head),
+                                       genesis=dict(spec_sha256=self.first, pinned=False), tied_heads=[], orphaned_heads=[],
                                        releases=[dict(version='1.0.0', spec_sha256=self.first, status='pass'),
                                                  dict(version='1.1.0', spec_sha256=self.head, status='pass')]))
         self.assertEqual(valid('Release', self.get(f'/v1/releases/{self.head}')), self.spec)
@@ -408,24 +411,24 @@ class FifthReview(Case):
         large = self.grown(self.spec, '1.1.1', 800_000)
         key = digest(canonical(large))
         self.assertGreater(len(json.dumps(large, indent=2)), 1048576)  # the indented form would not be read back
-        self.assertEqual(http.put(f'/v1/releases/{key}', content=canonical(large)).status_code, 200)
+        self.assertEqual(http.put(f'/v1/releases/{key}', content=canonical(large), headers=JSON).status_code, 200)
         self.assertLessEqual((self.store / f'{key}.json').stat().st_size, 1048576)
         self.assertEqual(Service([self.store], 'organization').call('getRelease', digest=key), large)
         # A number the store would refuse on reading is refused on writing, over HTTP and at the service.
         floated = json.loads(json.dumps(self.successor(self.spec, '1.1.1')).replace('"weight_minor_units": 10', '"weight_minor_units": 10.0'))
         name = digest(canonical(floated))
-        over_http = http.put(f'/v1/releases/{name}', content=json.dumps(floated))
+        over_http = http.put(f'/v1/releases/{name}', content=json.dumps(floated), headers=JSON)
         self.assertEqual((over_http.status_code, valid('Problem', over_http.json())['code']), (422, 'INVALID_DOCUMENT'))
         with self.assertRaises(queries.QueryError) as refused:
             service.call('putRelease', digest=name, body=floated)
         self.assertEqual((refused.exception.code, refused.exception.status), ('INVALID_DOCUMENT', 422))
         self.assertFalse((self.store / f'{name}.json').exists())
-        twice = http.put(f'/v1/releases/{name}', content=b'{"format": "axiomspec/0.3", "format": "axiomspec/0.3"}')
+        twice = http.put(f'/v1/releases/{name}', content=b'{"format": "axiomspec/0.3", "format": "axiomspec/0.3"}', headers=JSON)
         self.assertEqual((twice.status_code, twice.json()['code']), (422, 'INVALID_DOCUMENT'))
         for path in (f'/v1/releases/{key}', f'/v1/releases/{key}/approvals'):
-            too_large = http.put(path, content=b' ' * 1048577)
+            too_large = http.put(path, content=b' ' * 1048577, headers=JSON)
             self.assertEqual((too_large.status_code, valid('Problem', too_large.json())['code']), (413, 'PAYLOAD_TOO_LARGE'))
-        too_large = http.post('/v1/candidates', content=b' ' * 1048577)
+        too_large = http.post('/v1/candidates', content=b' ' * 1048577, headers=JSON)
         self.assertEqual((too_large.status_code, too_large.json()['code']), (413, 'PAYLOAD_TOO_LARGE'))
         self.assertFalse(list(self.store.rglob('*.tmp')))
 
@@ -528,7 +531,7 @@ class FifthReview(Case):
 
     def test_every_error_is_a_problem_document(self):
         service = self.sandbox()
-        http = TestClient(create_app(service), raise_server_exceptions=False)
+        http = TestClient(create_app(service), raise_server_exceptions=False, base_url=LOCAL)
         for query in ('budget_bytes=%C2%B2', 'budget_bytes=99999999999', 'budget_bytes=-1', 'budget_bytes=1e4'):
             answer = http.get(f'/v1/snapshots/current/gaps?{query}')
             self.assertEqual((answer.status_code, valid('Problem', answer.json())['code']), (400, 'INVALID_PARAMETER'), query)
@@ -604,7 +607,7 @@ class SixthReview(Case):
         node = copy.deepcopy(next(n for n in self.spec['nodes'] if n['id'] == 'REQ-010'))
         node['title'] += ' (reworded)'
         request = dict(baseline=self.head, version='1.1.1', operations=[dict(op='put', section='nodes', item=node)])
-        http = TestClient(create_app(service), raise_server_exceptions=False)
+        http = TestClient(create_app(service), raise_server_exceptions=False, base_url=LOCAL)
         with mock.patch.object(Service, 'place', lambda *arguments: None):  # a write that does not land
             answer = http.post('/v1/candidates', json=request)
         self.assertEqual((answer.status_code, valid('Problem', answer.json())['code']), (500, 'INTERNAL_ERROR'))
@@ -803,6 +806,87 @@ class ReleaseReadSafety(Case):
         code.write_text(code.read_text() + '\n# an edit without an annotation\n')
         response = http.get(url, params=dict(cursor=first['next_cursor']))
         self.assertEqual((response.status_code, response.json()['code']), (400, 'INVALID_CURSOR'))
+
+
+class TrustedChain(Case):
+    """Which genesis a project trusts, and the transport checks in front of every route."""
+
+    def competing_genesis(self):
+        """A second genesis of the refund ledger at a higher version, with its own keys and valid approvals of them."""
+        other = copy.deepcopy(self.base)
+        other['release']['version'] = '2.0.0'
+        for key in other['approval']['keys']:
+            key['public_key'] = fk.public_key(key['algorithm'], f"other/{key['id']}")
+        signed = approvals.empty(other)
+        signed['approvals'] = [fk.approve(other, other, actor, key, label=f'other/{key}') for actor, key in PASSKEYS]
+        return other, approvals.merge(signed, signed)
+
+    def upload(self, http, spec, signed):
+        key = digest(canonical(spec))
+        self.assertEqual(http.put(f'/v1/releases/{key}', json=spec).status_code, 200)
+        self.assertEqual(http.put(f'/v1/releases/{key}/approvals', json=signed).json()['status'], 'pass')
+        return key
+
+    def test_a_competing_genesis_never_becomes_the_accepted_head(self):
+        other, signed = self.competing_genesis()
+        http = self.client(Service([self.store], 'organization'))
+        key = self.upload(http, other, signed)
+        project = valid('Project', http.get('/v1/projects/PROJECT-001').json())
+        self.assertEqual((project['head']['spec_sha256'], project['accepted_head'], project['genesis']),
+                         (key, None, dict(spec_sha256=None, pinned=False)))
+        impact = valid('Impact', http.get(f'/v1/impact?baseline={self.provider}&candidate={self.provider}').json())
+        self.assertEqual(impact['excluded'], [dict(project_id='PROJECT-001', reason='MULTIPLE_GENESIS')])
+        pinned = self.client(Service([self.store], 'organization', trusted_genesis={'PROJECT-001': self.first}))
+        project = valid('Project', pinned.get('/v1/projects/PROJECT-001').json())
+        self.assertEqual((project['accepted_head'], project['genesis']),
+                         (dict(version='1.1.0', spec_sha256=self.head), dict(spec_sha256=self.first, pinned=True)))
+        verdict = pinned.get(f'/v1/releases/{key}/verdict').json()
+        self.assertEqual((verdict['status'], [e['code'] for e in verdict['errors']]), ('fail', ['UNTRUSTED_GENESIS']))
+        with self.assertRaises(ValueError):
+            Service([self.store], 'organization', trusted_genesis={'PROJECT-001': 'not a digest'})
+
+    def test_every_route_but_the_probes_answers_only_under_an_accepted_host(self):
+        call = dict(jsonrpc='2.0', id=1, method='tools/list')
+        mcp_headers = {'Accept': 'application/json, text/event-stream'}
+        for service in (Service([self.store], 'organization'), self.sandbox()):
+            http = self.client(service, allowed_hosts=['spec.example.test:8787'])
+            for host in ('elsewhere.example', 'elsewhere.example:8787', 'localhost', 'localhost:', 'localhost:x', '127.0.0.1.elsewhere.example:8787',
+                         'spec.example.test', 'spec.example.test:9999'):
+                for response in (http.get('/v1/snapshots', headers={'Host': host}),
+                                 http.post('/mcp/', json=call, headers=dict(mcp_headers, Host=host))):
+                    self.assertEqual((response.status_code, response.headers['content-type']), (421, 'application/problem+json'), host)
+                    self.assertEqual(valid('Problem', response.json())['code'], 'INVALID_HOST')
+            for host in ('localhost:8787', '127.0.0.1:1234', '[::1]:8787', 'spec.example.test:8787'):
+                self.assertEqual(http.get('/v1/snapshots', headers={'Host': host}).status_code, 200, host)
+                self.assertEqual(http.post('/mcp/', json=call, headers=dict(mcp_headers, Host=host)).status_code, 200, host)
+            for probe in ('/health/live', '/health/ready'):
+                self.assertEqual(http.get(probe, headers={'Host': '10.0.0.7:8787'}).status_code, 200, probe)
+            # Checked before the body is read: an oversized body under another Host is refused for its Host.
+            refused = http.post('/v1/candidates', content=b' ' * 1048577, headers=dict(JSON, Host='elsewhere.example'))
+            self.assertEqual((refused.status_code, refused.json()['code']), (421, 'INVALID_HOST'))
+
+    def test_a_write_must_declare_a_json_body(self):
+        http = self.client(Service([self.store], 'organization'))
+        files = sorted(p.name for p in self.store.rglob('*'))
+        node = copy.deepcopy(next(n for n in self.spec['nodes'] if n['id'] == 'REQ-010'))
+        node['title'] += ' (reworded)'
+        request = json.dumps(dict(baseline=self.head, version='1.1.1', operations=[dict(op='put', section='nodes', item=node)]))
+        candidate = self.successor(self.spec, '1.1.1')
+        key = digest(canonical(candidate))
+        refused = [http.post('/v1/candidates', content=request, headers={'Content-Type': 'text/plain'}),
+                   http.post('/v1/candidates', content=request, headers={'Content-Type': 'application/x-www-form-urlencoded'}),
+                   http.put(f'/v1/releases/{key}', content=canonical(candidate)),
+                   http.put(f'/v1/releases/{key}', content=canonical(candidate), headers={'Content-Type': 'application/json; charset=latin-1'}),
+                   http.put(f'/v1/releases/{key}', content=canonical(candidate), headers={'Content-Type': 'application/jsonx'}),
+                   http.put(f'/v1/releases/{self.head}/approvals', content=json.dumps(load(LEDGER / 'approvals.json')),
+                            headers={'Content-Type': 'multipart/form-data'})]
+        for response in refused:
+            self.assertEqual((response.status_code, valid('Problem', response.json())['code']), (415, 'UNSUPPORTED_MEDIA_TYPE'))
+        self.assertEqual(sorted(p.name for p in self.store.rglob('*')), files)
+        accepted = http.put(f'/v1/releases/{key}', content=canonical(candidate), headers={'Content-Type': 'application/json; charset=utf-8'})
+        self.assertEqual((accepted.status_code, accepted.json()['status']), (200, 'pass'))
+        created = http.post('/v1/candidates', content=request, headers={'Content-Type': 'Application/JSON'})
+        self.assertEqual(created.status_code, 201)
 
 
 class Tools(Case):

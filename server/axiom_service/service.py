@@ -43,9 +43,12 @@ def not_found(what):
 
 
 class Service:
-    def __init__(self, store_paths, mode='sandbox', snapshot=None, repository=None, include=('.',), exclude=(), lock_timeout=1):
+    def __init__(self, store_paths, mode='sandbox', snapshot=None, repository=None, include=('.',), exclude=(), lock_timeout=1,
+                 trusted_genesis=None):
         if mode not in MODES:
             raise ValueError('mode is sandbox or organization')
+        # Project id -> the genesis digest the operator trusts. The store alone cannot say which genesis to trust.
+        self.trusted_genesis = release_store.trusted_pins(trusted_genesis)
         self.mode, self.paths = mode, [Path(path).resolve() for path in store_paths]
         if lock_timeout < 0:
             raise ValueError('lock_timeout must not be negative')
@@ -160,7 +163,7 @@ class Service:
 
     def verify(self):
         if self.report is None:
-            self.report = release_store.verify(self.store)
+            self.report = release_store.verify(self.store, self.trusted_genesis)
         return self.report
 
     def verdict(self, key):
@@ -252,7 +255,7 @@ class Service:
                            for r in report['releases'] if r['project_id'] == project_id),
                           key=lambda r: (release_store.version_tuple(r['version']), r['spec_sha256']))
         return dict(project_id=project_id, releases=releases, head=project['head'], accepted_head=project['accepted_head'],
-                    tied_heads=project['tied_heads'], orphaned_heads=project['orphaned_heads'])
+                    genesis=project['genesis'], tied_heads=project['tied_heads'], orphaned_heads=project['orphaned_heads'])
 
     def _getRelease(self, digest):
         return self.release(digest)
