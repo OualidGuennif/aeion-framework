@@ -368,10 +368,20 @@ def trusted_heads(store, report):
     It is the accepted head alone. When none passes, an unpinned project is represented by its preferred head,
     and a pinned project by every head of its trusted chain: the releases that descend from the pinned genesis,
     held or named by digest, and that no other release of that chain names as its baseline. None is preferred
-    over another, so a higher release on one branch cannot hide another branch. A project with two unpinned
-    geneses, or with no held release under its pin or none at all, is left out with the reason.
+    over another, so a higher release on one branch cannot hide another branch. A release with invalid
+    references is never examined, and it does not hide its baseline. A project with two unpinned geneses, with
+    no held release under its pin or none at all, or whose candidates all have invalid references, is left out
+    with the reason.
     """
     refused = {(e['code'], e['subject']) for e in report['errors']}
+    # Its links cannot be followed, so it can neither stand for its project nor stand in front of its baseline.
+    invalid = {e['subject'] for e in report['errors'] if e['code'] == 'REFERENCE_ERRORS'}
+
+    def heads_of(members):
+        usable = {key: spec for key, spec in members.items() if key not in invalid}
+        named = {spec['release']['previous']['spec_sha256'] for spec in usable.values() if spec['release']['previous']}
+        return [key for key, _ in sorted(((key, spec) for key, spec in usable.items() if key not in named), key=head_order)]
+
     roots = genesis_of(store)
     chosen, excluded = {}, []
     for project in report['projects']:
@@ -381,19 +391,25 @@ def trusted_heads(store, report):
         elif ('MULTIPLE_GENESIS', project_id) in refused:
             excluded.append(dict(project_id=project_id, reason='MULTIPLE_GENESIS'))
         elif not project['genesis']['pinned']:
-            chosen[project_id] = [project['head']['spec_sha256']]
+            preferred = project['head']['spec_sha256']
+            if preferred in invalid:
+                heads = heads_of({key: spec for key, spec in store.releases.items() if spec['project']['id'] == project_id})
+                preferred = heads[0] if heads else None
+            if preferred is not None:
+                chosen[project_id] = [preferred]
+            else:
+                excluded.append(dict(project_id=project_id, reason='REFERENCE_ERRORS'))
         elif ('INVALID_GENESIS_PIN', project_id) in refused:
             excluded.append(dict(project_id=project_id, reason='INVALID_GENESIS_PIN'))
         else:
             pin = project['genesis']['spec_sha256']
             chain = {key: spec for key, spec in store.releases.items()
                      if spec['project']['id'] == project_id and roots[key] == pin}
-            named = {spec['release']['previous']['spec_sha256'] for spec in chain.values() if spec['release']['previous']}
-            heads = sorted(((key, spec) for key, spec in chain.items() if key not in named), key=head_order)
+            heads = heads_of(chain)
             if heads:
-                chosen[project_id] = [key for key, _ in heads]
+                chosen[project_id] = heads
             else:
-                excluded.append(dict(project_id=project_id, reason='TRUSTED_GENESIS_NOT_HELD'))
+                excluded.append(dict(project_id=project_id, reason='REFERENCE_ERRORS' if chain else 'TRUSTED_GENESIS_NOT_HELD'))
     excluded += [dict(project_id=m['project_id'], reason='TRUSTED_GENESIS_NOT_HELD') for m in report['missing_projects']]
     return chosen, sorted(excluded, key=lambda e: e['project_id'])
 
@@ -403,7 +419,8 @@ def consumer_heads(store, report=None, trusted=None):
 
     It is the accepted head, the highest release that passes. A refused or unapproved release never stands
     for its project while an accepted one exists. When none passes, an unpinned project gives its preferred
-    head and a pinned project every head of its trusted chain (see trusted_heads).
+    head and a pinned project every head of its trusted chain (see trusted_heads). A release with invalid
+    references is never one of them, and it does not hide its baseline.
     """
     chosen, _ = trusted_heads(store, report or verify(store, trusted))
     return {key: store.releases[key] for keys in chosen.values() for key in keys}
@@ -472,6 +489,7 @@ def impact(store, baseline, candidate, report=None, trusted=None):
                 limitations=['When a release of a project in the supplied store passes, only one release of it is examined: its accepted head.',
                              'When none passes, a pinned project is examined at every head of its trusted chain, and an unpinned project at its preferred head. '
                              'A release descends from a pinned genesis when it names it by digest, held or not.',
+                             'A release with invalid references is never examined, and it does not hide its baseline: a project with no other release to examine is listed in excluded.',
                              'A project with two unpinned geneses, or with no held release that descends from its pinned genesis, '
                              'is left out and listed in excluded: none of its releases can stand for it.',
                              'A consumer pinned to a release other than this baseline is reached by this step and by every step before it; compare from its pin for the full effect.',

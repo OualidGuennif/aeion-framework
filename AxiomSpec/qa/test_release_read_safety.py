@@ -224,8 +224,8 @@ class GenesisPins(unittest.TestCase):
     def test_without_an_accepted_head_every_head_of_the_pinned_chain_is_examined(self):
         trusted = {'PROJECT-001': digest(self.genesis)}
         # A second branch from the genesis, at a higher version and without the identity import. 2.0.0 passes its
-        # own checks; 1.2.0 is not one version step after 1.0.0, so it fails them.
-        for branch in (successor(self.genesis, '2.0.0'), successor(self.genesis, '1.2.0')):
+        # own checks; 1.2.0 is not one version step after 1.0.0, so its references are invalid and it is not examined.
+        for branch, examined in ((successor(self.genesis, '2.0.0'), True), (successor(self.genesis, '1.2.0'), False)):
             self.assertEqual(branch['imports'], [])
             documents = [self.genesis, self.spec, self.identity, branch]  # no approvals: nothing passes
             report, project = self.verify(documents, trusted)
@@ -233,7 +233,7 @@ class GenesisPins(unittest.TestCase):
             self.assertEqual(project['head']['spec_sha256'], digest(branch))
             store = self.store_of(documents)
             heads = release_store.consumer_heads(store, report)
-            self.assertEqual(sorted(heads), sorted([digest(self.spec), digest(branch), digest(self.identity)]))
+            self.assertEqual(sorted(heads), sorted([digest(self.spec), digest(self.identity)] + [digest(branch)] * examined))
             impact = release_store.impact(store, self.identity, self.step(), report)
             consumer, = impact['consumers']
             self.assertEqual((consumer['spec_sha256'], consumer['score'], impact['excluded']), (digest(self.spec), '23.750', []))
@@ -252,10 +252,65 @@ class GenesisPins(unittest.TestCase):
         store = self.store_of(self.documents[2:] + [self.other_child])
         self.assertEqual(sorted(release_store.consumer_heads(store, trusted=trusted)), sorted([digest(self.spec), digest(self.identity)]))
 
+    @staticmethod
+    def broken(baseline, version):
+        """A successor with invalid references: a component implements an absent requirement. When the release
+        imports the identity adapter, its use of REQ-001 names that component, so following the use reaches the link."""
+        spec = successor(baseline, version)
+        spec['edges'].append(dict(id='EDGE-999999', relation='implements', origin='declared', rationale='Link to an absent node',
+                                  **{'from': 'COMP-002', 'to': 'REQ-999'}))
+        for item in spec['imports']:
+            next(use for use in item['uses'] if use['external_id'] == 'REQ-001')['local_ids'].append('COMP-002')
+        queries.spec_validator().validate(spec)
+        return spec
+
+    def test_a_release_with_invalid_references_never_hides_its_pinned_baseline(self):
+        trusted = {'PROJECT-001': digest(self.genesis)}
+        broken = self.broken(self.spec, '1.2.0')
+        documents = [self.genesis, self.spec, self.identity, broken]  # no approvals: nothing passes
+        report, project = self.verify(documents, trusted)
+        self.assertIsNone(project['accepted_head'])
+        self.assertEqual(project['head']['spec_sha256'], digest(broken))
+        self.assertIn(('REFERENCE_ERRORS', digest(broken)), [(e['code'], e['subject']) for e in report['errors']])
+        store = self.store_of(documents)
+        impact = release_store.impact(store, self.identity, self.step(), report)
+        consumer, = impact['consumers']
+        self.assertEqual((consumer['spec_sha256'], consumer['score'], impact['excluded']), (digest(self.spec), '23.750', []))
+        self.assertEqual(sorted(release_store.consumer_heads(store, report)), sorted([digest(self.spec), digest(self.identity)]))
+
+    def test_a_release_with_invalid_references_never_hides_its_unpinned_baseline(self):
+        broken = self.broken(self.spec, '1.2.0')
+        documents = [self.genesis, self.spec, self.identity, broken]
+        report, project = self.verify(documents)
+        self.assertEqual((project['accepted_head'], project['head']['spec_sha256']), (None, digest(broken)))
+        store = self.store_of(documents)
+        impact = release_store.impact(store, self.identity, self.step(), report)
+        consumer, = impact['consumers']
+        self.assertEqual((consumer['spec_sha256'], consumer['score'], impact['excluded']), (digest(self.spec), '23.750', []))
+        self.assertEqual(sorted(release_store.consumer_heads(store, report)), sorted([digest(self.spec), digest(self.identity)]))
+        # When the head of an unpinned project is valid, it stays the release examined, beside invalid ones too.
+        for documents in (self.documents, self.documents[2:], [self.genesis, self.spec, self.identity],
+                          [self.genesis, self.spec, self.identity, self.broken(self.spec, '1.1.1'), successor(self.spec, '1.2.0')]):
+            report, project = self.verify(documents)
+            invalid = {e['subject'] for e in report['errors'] if e['code'] == 'REFERENCE_ERRORS'}
+            self.assertNotIn(project['head']['spec_sha256'], invalid)
+            chosen, _ = release_store.trusted_heads(self.store_of(documents), report)
+            self.assertEqual(chosen['PROJECT-001'], [project['accepted_head']['spec_sha256'] if project['accepted_head']
+                                                     else project['head']['spec_sha256']])
+
+    def test_a_project_whose_candidates_all_have_invalid_references_is_excluded(self):
+        # Unpinned: the only release of the project is invalid. Pinned, with the genesis absent: the only release of the trusted chain is.
+        for documents, trusted in (([self.identity, self.broken(self.spec, '1.2.0')], None),
+                                   ([self.identity, self.broken(self.genesis, '1.1.0')], {'PROJECT-001': digest(self.genesis)})):
+            store = self.store_of(documents)
+            impact = release_store.impact(store, self.identity, self.step(), trusted=trusted)
+            self.assertEqual((impact['consumers'], impact['excluded']), ([], [dict(project_id='PROJECT-001', reason='REFERENCE_ERRORS')]))
+            self.assertEqual(list(release_store.consumer_heads(store, trusted=trusted)), [digest(self.identity)])
+
     def test_impact_does_not_depend_on_the_order_of_the_files(self):
         branch = successor(self.genesis, '2.0.0')
         stores = (self.documents + self.competing, self.documents[2:], [self.genesis, self.spec, self.identity, branch],
-                  self.documents[2:] + [self.other_child])
+                  self.documents[2:] + [self.other_child], [self.genesis, self.spec, self.identity, self.broken(self.spec, '1.2.0')])
         for documents in stores:
             for trusted in (None, {'PROJECT-001': digest(self.genesis)}):
                 forward, backward = (release_store.impact(self.store_of(order), self.identity, self.step(), trusted=trusted)
