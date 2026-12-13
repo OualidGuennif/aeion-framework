@@ -69,9 +69,19 @@ class Service:
                 raise ValueError('The named snapshot is not in the store')
             project_id = self.store.releases[self.only]['project']['id']
             pin = self.trusted_genesis.get(project_id)
-            # Checked once: release files are immutable, so the digest chain of the snapshot cannot change while it is served.
-            if pin is not None and release_store.genesis_of(self.store).get(self.only) != pin:
-                raise ValueError(f'The snapshot does not descend from the pinned genesis of {project_id}')
+            # Checked once: release files are immutable, so the verified chain of the snapshot cannot change while it is served.
+            if pin is not None:
+                verdict = self.verdict(self.only)
+                genesis_spec = self.store.releases.get(pin)
+                if (
+                    verdict['status'] != 'pass'
+                    or genesis_spec is None
+                    or genesis_spec['release']['previous'] is not None
+                    or release_store.genesis_of(self.store).get(self.only) != pin
+                ):
+                    raise ValueError(
+                        f"The snapshot does not verify against the pinned genesis of {project_id} (status: {verdict['status']})"
+                    )
             if repository is not None:
                 # Scanned now, so a path that does not exist stops the service instead of serving an empty index.
                 self.reads_code = True

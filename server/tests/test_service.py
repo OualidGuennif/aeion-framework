@@ -853,16 +853,24 @@ class TrustedChain(Case):
 
     def test_a_sandbox_serves_its_snapshot_only_within_the_pinned_chain(self):
         other, alone = {'PROJECT-001': 'a' * 64}, [LEDGER / 'spec.json']  # 1.1.0 without 1.0.0, which it names by digest
+        pinned = {'PROJECT-001': self.first}
+        # A forged successor that declares the pinned genesis as previous, without valid approvals, must also be refused.
+        forged_dir = Path(self.directory.name) / 'forged-sandbox'
+        shutil.copytree(self.store, forged_dir)
+        forged = self.successor(self.spec, '1.2.0', nid='REQ-004')
+        forged_key = digest(canonical(forged))
+        (forged_dir / f'{forged_key}.json').write_text(json.dumps(forged))
         refused = [([self.store], self.first, other),  # another genesis of the pinned project
                    ([self.store], self.head, other),  # descends from another genesis, which is held
-                   (alone, None, other)]  # its first absent ancestor is not the pin
+                   (alone, None, other),  # its first absent ancestor is not the pin
+                   (alone, None, pinned),  # declared previous == pin, but genesis absent (verdict unknown)
+                   ([forged_dir], forged_key, pinned),  # held pinned genesis, but unapproved/forged successor (verdict fail)
+                   ([self.store], self.head, {'PROJECT-001': self.head})]  # pin names a non-genesis release
         for paths, snapshot, trusted in refused:
-            with self.assertRaisesRegex(ValueError, '^The snapshot does not descend from the pinned genesis of PROJECT-001$'):
+            with self.assertRaisesRegex(ValueError, '^The snapshot does not verify against the pinned genesis of PROJECT-001'):
                 Service(paths, snapshot=snapshot, trusted_genesis=trusted)
-        pinned = {'PROJECT-001': self.first}
-        accepted = [([self.store], self.first, pinned),  # the pinned genesis itself
-                    ([self.store], self.head, pinned),  # descends from the held pinned genesis
-                    (alone, None, pinned),  # descends from the pinned genesis, absent but named by digest
+        accepted = [([self.store], self.first, pinned),  # the pinned genesis itself, verified pass
+                    ([self.store], self.head, pinned),  # verified chain descending from the held pinned genesis
                     ([self.store], self.head, {'PROJECT-002': 'a' * 64})]  # only another project is pinned
         for paths, snapshot, trusted in accepted:
             service = Service(paths, snapshot=snapshot, trusted_genesis=trusted)
@@ -874,7 +882,7 @@ class TrustedChain(Case):
                    '--trusted-genesis', 'PROJECT-001=' + 'a' * 64]
         run = subprocess.run(command, cwd=SERVER, capture_output=True, text=True, timeout=60)
         self.assertNotEqual(run.returncode, 0)
-        self.assertIn('The snapshot does not descend from the pinned genesis of PROJECT-001', run.stderr)
+        self.assertIn('The snapshot does not verify against the pinned genesis of PROJECT-001', run.stderr)
         self.assertNotIn('Traceback', run.stderr)
 
     def test_impact_never_examines_a_release_with_invalid_references(self):

@@ -1,10 +1,10 @@
 # Package validation: pass
 
-Run: 2026-12-13T00:09:35.151835+00:00.
+Run: 2026-12-13T07:32:10.923416+00:00.
 
 **Scope: design package. No product or example-application acceptance is asserted.**
 
-Python 3.14.4; jsonschema 4.26.0; untrusted local runner.
+Python 3.15.2; jsonschema 4.26.0; untrusted local runner.
 
 ## Results
 

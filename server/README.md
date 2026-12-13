@@ -55,7 +55,7 @@ python3 -m axiom_service --store /tmp/axiom-store --mode organization \
   --trusted-genesis PROJECT-001=c4f5ecc220b313ae53b7cdd6f28862dfefb8e7722d430024eacc05bf84d037da
 ```
 
-Then every other genesis of that project fails with `UNTRUSTED_GENESIS`, and the accepted head comes from the pinned chain. Without a pin, `getProject` reports the genesis as unpinned, and a project that holds two geneses has no accepted head (`MULTIPLE_GENESIS`). A malformed pin stops the service at start. In sandbox mode, a pin for the project of the snapshot must name a genesis the snapshot descends from, or the service does not start.
+Then every other genesis of that project fails with `UNTRUSTED_GENESIS`, and the accepted head comes from the pinned chain. Without a pin, `getProject` reports the genesis as unpinned, and a project that holds two geneses has no accepted head (`MULTIPLE_GENESIS`). A malformed pin stops the service at start. In sandbox mode, a pin for the project of the snapshot requires the pinned genesis to be held and the snapshot's chain to verify (`pass`), or the service does not start.
 
 For clients sending an Origin header through an HTTPS gateway, explicitly add the origin too:
 `--allowed-host spec.example.com --allowed-origin https://spec.example.com`. Repeat `--allowed-origin`
