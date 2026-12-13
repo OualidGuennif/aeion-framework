@@ -851,6 +851,32 @@ class TrustedChain(Case):
         self.assertEqual((report['status'], report['errors'], report['missing_projects']),
                          ('incomplete', [], [dict(project_id='PROJECT-099', pinned_genesis='a' * 64)]))
 
+    def test_a_sandbox_serves_its_snapshot_only_within_the_pinned_chain(self):
+        other, alone = {'PROJECT-001': 'a' * 64}, [LEDGER / 'spec.json']  # 1.1.0 without 1.0.0, which it names by digest
+        refused = [([self.store], self.first, other),  # another genesis of the pinned project
+                   ([self.store], self.head, other),  # descends from another genesis, which is held
+                   (alone, None, other)]  # its first absent ancestor is not the pin
+        for paths, snapshot, trusted in refused:
+            with self.assertRaisesRegex(ValueError, '^The snapshot does not descend from the pinned genesis of PROJECT-001$'):
+                Service(paths, snapshot=snapshot, trusted_genesis=trusted)
+        pinned = {'PROJECT-001': self.first}
+        accepted = [([self.store], self.first, pinned),  # the pinned genesis itself
+                    ([self.store], self.head, pinned),  # descends from the held pinned genesis
+                    (alone, None, pinned),  # descends from the pinned genesis, absent but named by digest
+                    ([self.store], self.head, {'PROJECT-002': 'a' * 64})]  # only another project is pinned
+        for paths, snapshot, trusted in accepted:
+            service = Service(paths, snapshot=snapshot, trusted_genesis=trusted)
+            self.assertEqual(service.resolve('current'), snapshot or self.head)
+            self.assertEqual(self.client(service).get('/v1/snapshots/current/index').status_code, 200)
+
+    def test_a_sandbox_outside_the_pinned_chain_does_not_start_from_the_command_line(self):
+        command = [sys.executable, '-m', 'axiom_service', '--store', str(LEDGER / 'spec.json'), '--port', '0',
+                   '--trusted-genesis', 'PROJECT-001=' + 'a' * 64]
+        run = subprocess.run(command, cwd=SERVER, capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn('The snapshot does not descend from the pinned genesis of PROJECT-001', run.stderr)
+        self.assertNotIn('Traceback', run.stderr)
+
     def test_impact_never_examines_a_release_with_invalid_references(self):
         # Without its approvals no release of the ledger passes, and its highest release links to an absent node
         # that its import of the identity adapter reaches.

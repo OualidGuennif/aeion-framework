@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
@@ -29,7 +30,11 @@ INTEGER = re.compile(r'[0-9]{1,9}')
 def configured_app():
     """Uvicorn factory: every worker builds its own service over the same configured files."""
     options = json.loads(os.environ['AXIOM_SERVICE_OPTIONS'])
-    return create_app(Service(**options['service']), **options['http'])
+    try:
+        service = Service(**options['service'])
+    except ValueError as error:  # a configuration the service refuses: stop with its reason, not a traceback
+        sys.exit(f'axiom_service: {error}')
+    return create_app(service, **options['http'])
 
 
 def integer(request, name, default):

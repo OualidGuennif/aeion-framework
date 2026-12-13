@@ -45,7 +45,7 @@
   },
   "subject": {
     "spec_sha256": "5d570af966ab47e067a0ac90eb0d577c137f66dc5fef747324e4e1b91c3dc99e",
-    "source_tree_sha256": "f04209b4f7212af66dc69aa3e8de6fced68559486e6a0ef6153cf9a6552270ff",
+    "source_tree_sha256": "105f2cf59c824fb4747dad57b683e3f9f9856105022b4a1453cfbeaee5772873",
     "policy_sha256": null,
     "toolchain_sha256": "94c4dc7f75099350fd3da589b1058776bdb00e6a2f2e906bf6538df67756b112",
     "observations_sha256": "8c3e2eb98e4a35870b094143511f235766e45027fb290cee60ebeb855dd8e5f5"
@@ -219,7 +219,7 @@
     "max_collection_items": 10000
   },
   "metadata": {
-    "evaluated_at": "2026-12-12T23:53:59.669027+00:00",
+    "evaluated_at": "2026-12-13T00:09:35.151835+00:00",
     "attempt": "local-package-qa"
   },
   "limitations": [

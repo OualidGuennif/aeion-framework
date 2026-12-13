@@ -466,7 +466,8 @@ implementation, reviewed and tested by its author rather than an independent ass
   genesis digest, given as `--trusted-genesis PROJECT=DIGEST` to `qa/release_store.py`, to
   `axiom.py verify-store` and to the service. With a pin, every other genesis of the project fails with
   `UNTRUSTED_GENESIS`, its descendants fail with `BASELINE_NOT_ACCEPTED`, and the accepted head comes
-  from the pinned chain. A pin that names a held release that is not a genesis of the project is
+  from the pinned chain; a sandbox service does not start on a snapshot outside the pinned chain of its
+  project. A pin that names a held release that is not a genesis of the project is
   `INVALID_GENESIS_PIN`; a pin that names nothing held leaves the store incomplete, and a pin of a project
   with no held release at all leaves it incomplete and lists the project in `missing_projects`. Without a pin, a
   project that holds two geneses is `MULTIPLE_GENESIS` and has no accepted head; a project with one
@@ -488,8 +489,8 @@ implementation, reviewed and tested by its author rather than an independent ass
 
 Neither transport check is authentication. The contract adds `Project.genesis`, `Impact.excluded`, 415 on
 the writes and 421 on every `/v1` operation. The container qualification now sends the JSON content type
-with its uploads. Twenty-one package tests and eight service tests were added: the package suite has 268 tests,
-the example 34 and the service 69. No dependency was added.
+with its uploads. Twenty-one package tests and ten service tests were added: the package suite has 268 tests,
+the example 34 and the service 71. No dependency was added.
 
 ## Edition 1.1.9
 

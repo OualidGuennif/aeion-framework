@@ -71,7 +71,8 @@ Do not use a wildcard proxy trust setting for an API reachable directly by clien
 Pin the trusted genesis of each project with `--trusted-genesis PROJECT=DIGEST`, repeated per
 project, taking each digest from a channel the organization trusts. Without a pin, a project that
 holds two geneses has no accepted head; with one, every other genesis of the project fails. Pins are
-checked at start, and a malformed pin stops the service.
+checked at start, and a malformed pin stops the service. In sandbox mode, a pin for the project of
+the snapshot must name a genesis the snapshot descends from, or the service does not start.
 
 ## Concurrency and overload
 

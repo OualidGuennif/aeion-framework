@@ -9,7 +9,7 @@
     "qa/run_checks.py",
     "--tests-only"
   ],
-  "evaluated_at": "2026-12-12T23:53:46.566135+00:00",
+  "evaluated_at": "2026-12-13T00:09:21.985341+00:00",
   "tests": {
     "test_ids": [
       "test_approvals_store_parts.ApprovalPolicy.test_any_number_of_approvers_is_a_valid_policy_when_keys_can_supply_it",
@@ -501,7 +501,7 @@
   },
   "raw_output": {
     "path": "review/regression-output.txt",
-    "sha256": "c8da823f8972d2441ac7a2445be1b814d404768bf033e907a93c97d005da719f"
+    "sha256": "c36e34474b609097880c8b929b3ab374da2b9297635f85a3253706af1e15fd9f"
   },
   "limitations": [
     "Local untrusted producer. Hash consistency does not authenticate this receipt.",
