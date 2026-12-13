@@ -3,13 +3,13 @@
   "entries": [
     {
       "path": "README.md",
-      "sha256": "2576e78ca6798d0fff254f0f5738bfa18e129d46782232a9244a168e4c3b040c",
-      "bytes": 15585
+      "sha256": "4e9c71e9bf8153ccce929bbefcdab9209a53d30bc923b60afff58cb06d62da32",
+      "bytes": 16200
     },
     {
       "path": "REVIEW.md",
-      "sha256": "a032146ac203b2c1b0789b26b241968d1031f195197759ce82d56b7fb6a8b82c",
-      "bytes": 66913
+      "sha256": "27fa74177209fecebddae535b4f80d65727eaa0c8017fa96af9be348eb2d32ee",
+      "bytes": 69897
     },
     {
       "path": "RULE_INDEX.md",
@@ -23,13 +23,13 @@
     },
     {
       "path": "api/openapi.json",
-      "sha256": "30a390cedeb9f4df31be293c41b0f1afac9e31c85857c404ba137cee2cf70e6f",
-      "bytes": 104941
+      "sha256": "cc08c9de8a81d71e9cf8365029640e01fa74c6fc20614c5138f9f4f17150c4de",
+      "bytes": 115742
     },
     {
       "path": "axiom.py",
-      "sha256": "79f36fcbe61d3f38196427ad191b6d1483d6d0367c77b99f49fc9ab0256f2d66",
-      "bytes": 15644
+      "sha256": "0ff8211f28f8c435ac5821d1e812b0a4fe599a977e0f6cef999bb6a43c7a78db",
+      "bytes": 16146
     },
     {
       "path": "docs/00_IMPLEMENTATION_HANDOFF.md",
@@ -83,8 +83,8 @@
     },
     {
       "path": "docs/10_LIFECYCLE_AND_CHANGE_CONTROL.md",
-      "sha256": "0f89c0086f3e66d6a2010e9500f64a092a5c5e4ffb9320944c845b10451ed7bb",
-      "bytes": 14832
+      "sha256": "8bfe7dfb7ec291bbf345f0070fcb997117e7314f6b56c96321740035c1913d68",
+      "bytes": 16821
     },
     {
       "path": "docs/11_RISK_SECURITY_AND_EXTENSIONS.md",
@@ -128,8 +128,8 @@
     },
     {
       "path": "docs/19_SERVICE_INTERFACE.md",
-      "sha256": "1e877b794e1c04a7ef0b3efe43a6f4a1809044763380c40985ef10abb2a879bc",
-      "bytes": 15318
+      "sha256": "0f388a2753506359e7aa2e3f6c77fd22581a6572b0c8c666e6260c37426ee241",
+      "bytes": 16421
     },
     {
       "path": "examples/identity-adapter/approvals.json",
@@ -243,8 +243,8 @@
     },
     {
       "path": "qa/release_store.py",
-      "sha256": "bab820f693bec52acef5d4fc94b40004be9e6fa85c8c1d2f4b2d3f2fb6e6ff87",
-      "bytes": 20384
+      "sha256": "87eae48dcfb3450f827dab4f6b404fd132b92f1a0da82179cafe50c51fd5e300",
+      "bytes": 32103
     },
     {
       "path": "qa/requirements-qa.txt",
@@ -253,8 +253,8 @@
     },
     {
       "path": "qa/run_checks.py",
-      "sha256": "de020c0d5c862fe5d7a705a178b9a7402c65d2cf4d8d70508e9186bf4ebfaad2",
-      "bytes": 13313
+      "sha256": "24319b6016aa51241f4d9ce317d2c1669ab12c939300b14eba86347c0592a42a",
+      "bytes": 13314
     },
     {
       "path": "qa/spec_parts.py",
@@ -283,8 +283,8 @@
     },
     {
       "path": "qa/test_release_read_safety.py",
-      "sha256": "ec2685eead98019307cfc3ecd232544d5cc6ba2b31996fa27f48ae9c8eaec235",
-      "bytes": 8417
+      "sha256": "b4b6c681b2cbed3aa2862ec0095f0e60fff8285849967dddf994eb01fa945c71",
+      "bytes": 34995
     },
     {
       "path": "qa/test_releases_weights_flags.py",
@@ -363,13 +363,13 @@
     },
     {
       "path": "review/regression-output.txt",
-      "sha256": "162897a27f542f9fcb7dfe6a4a3103f87a88de71585c535459f117291e0bde08",
-      "bytes": 37282
+      "sha256": "95f3f78d126e7698245d50e8ecaa01ab79a59f4c3f2a2b7b4a2c40197792f90b",
+      "bytes": 41036
     },
     {
       "path": "review/regression-run.json",
-      "sha256": "0142305c6795a9567eb8ba80a347af54298cef4f3f9c4d952d654537fe89b753",
-      "bytes": 32181
+      "sha256": "17c85d9899aae0e9c44666d235a6a73da8df684d0f25abcc03ae34c56d91db47",
+      "bytes": 34542
     },
     {
       "path": "schemas/approvals.schema.json",

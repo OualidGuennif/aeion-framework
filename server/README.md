@@ -42,7 +42,20 @@ For the sandbox example, `current` names its one pinned release:
 curl -s http://127.0.0.1:8787/v1/snapshots/current/nodes/REQ-004
 ```
 
-The MCP endpoint is `http://127.0.0.1:8787/mcp/` (Streamable HTTP, stateless). It accepts requests addressed to `127.0.0.1` and `localhost`. If clients reach it under another host name, add that name with `--allowed-host`, for example `--allowed-host host.openshell.internal:8787`.
+The MCP endpoint is `http://127.0.0.1:8787/mcp/` (Streamable HTTP, stateless).
+
+REST and MCP accept requests addressed to `127.0.0.1`, `localhost` or `[::1]` with a port. A request under another `Host` gets 421 with the code `INVALID_HOST`. If clients reach the service under another host name, add that name with `--allowed-host`, for example `--allowed-host host.openshell.internal:8787`; a name without a port matches only a `Host` without one, and `name:*` matches any port. The health probes `/health/live` and `/health/ready` answer under any `Host`.
+
+Writes (`PUT /v1/releases/{digest}`, `PUT /v1/releases/{digest}/approvals` and `POST /v1/candidates`) send `Content-Type: application/json`, optionally with `charset=utf-8`. Any other media type gets 415 with the code `UNSUPPORTED_MEDIA_TYPE`, and the body is not parsed.
+
+A genesis is approved by the keys it declares itself, so the store alone cannot say which genesis of a project to trust. Give the trusted one with `--trusted-genesis PROJECT=DIGEST`, once per project, using a digest received through a channel your organization trusts:
+
+```bash
+python3 -m axiom_service --store /tmp/axiom-store --mode organization \
+  --trusted-genesis PROJECT-001=c4f5ecc220b313ae53b7cdd6f28862dfefb8e7722d430024eacc05bf84d037da
+```
+
+Then every other genesis of that project fails with `UNTRUSTED_GENESIS`, and the accepted head comes from the pinned chain. Without a pin, `getProject` reports the genesis as unpinned, and a project that holds two geneses has no accepted head (`MULTIPLE_GENESIS`). A malformed pin stops the service at start. In sandbox mode, a pin for the project of the snapshot requires the pinned genesis to be held and the snapshot's chain to verify (`pass`), or the service does not start.
 
 For clients sending an Origin header through an HTTPS gateway, explicitly add the origin too:
 `--allowed-host spec.example.com --allowed-origin https://spec.example.com`. Repeat `--allowed-origin`
@@ -69,7 +82,7 @@ A release verdict also checks its baseline chain. A successor of a failed releas
 
 ## Limits
 
-The service has no authentication and no access policy. Put it behind your gateway, or on a host that only the sandbox can reach.
+The service has no authentication and no access policy. Put it behind your gateway, or on a host that only the sandbox can reach. The `Host` check and the JSON media type of writes are not authentication.
 
 The [container qualification](DEPLOYMENT.md#reproduce-the-container-qualification) exercises local concurrency,
 saturation and recovery. It does not establish a large-fleet capacity SLO or qualify a real sandbox.

@@ -23,6 +23,8 @@ sys.path.insert(0, str(ROOT / 'AxiomSpec/qa'))
 from check_package import canonical, digest  # noqa: E402
 import fictional_keys  # noqa: E402
 
+JSON = {'Content-Type': 'application/json'}  # every write declares its JSON body
+
 
 def docker(*arguments, check=True):
     return subprocess.run(['docker', *arguments], text=True, capture_output=True, check=check)
@@ -75,9 +77,9 @@ async def exercise(urls, requests, concurrency):
                                 (baseline, load('refund-ledger/releases/1.0.0.approvals.json')),
                                 (ledger, load('refund-ledger/approvals.json'))):
             key = digest(canonical(spec))
-            response = await request(client, 'PUT', urls[0] + '/v1/releases/' + key, content=canonical(spec))
+            response = await request(client, 'PUT', urls[0] + '/v1/releases/' + key, content=canonical(spec), headers=JSON)
             require(response.status_code == 200, response.text[:300])
-            response = await request(client, 'PUT', urls[0] + f'/v1/releases/{key}/approvals', content=canonical(approvals))
+            response = await request(client, 'PUT', urls[0] + f'/v1/releases/{key}/approvals', content=canonical(approvals), headers=JSON)
             require(response.status_code == 200, response.text[:300])
         key = digest(canonical(ledger))
         for url in urls:
@@ -96,7 +98,7 @@ async def exercise(urls, requests, concurrency):
 
         async def put(number, spec):
             response = await request(client, 'PUT', urls[number % len(urls)] + '/v1/releases/' + digest(canonical(spec)),
-                                     content=canonical(spec))
+                                     content=canonical(spec), headers=JSON)
             require(response.status_code == 200, response.text[:300])
 
         started = time.perf_counter()
@@ -119,7 +121,7 @@ async def exercise(urls, requests, concurrency):
         async def approve(number):
             half = dict(signed, approvals=[signed['approvals'][number % 2]])
             response = await request(client, 'PUT', urls[number % len(urls)] + f'/v1/releases/{candidate_key}/approvals',
-                                     content=canonical(half))
+                                     content=canonical(half), headers=JSON)
             require(response.status_code == 200, response.text[:300])
 
         await asyncio.gather(*(approve(number) for number in range(16)))
@@ -131,7 +133,7 @@ async def exercise(urls, requests, concurrency):
         near_limit = b'[' + b'0,' * 524286 + b'0]'
 
         async def large_body(number):
-            response = await request(client, 'PUT', urls[number % len(urls)] + f'/v1/releases/{key}', content=near_limit)
+            response = await request(client, 'PUT', urls[number % len(urls)] + f'/v1/releases/{key}', content=near_limit, headers=JSON)
             require(response.status_code == 409, 'A large non-specification body was not cleanly refused')
 
         await asyncio.gather(*(large_body(number) for number in range(32)))
@@ -140,7 +142,7 @@ async def exercise(urls, requests, concurrency):
 
         async def dense_invalid(number):
             response = await request(client, 'PUT', urls[number % len(urls)] + '/v1/releases/' + digest(invalid_raw),
-                                     content=invalid_raw)
+                                     content=invalid_raw, headers=JSON)
             require(response.status_code == 422 and len(response.content) < 2048, 'Dense invalid input was not cleanly refused')
 
         await asyncio.gather(*(dense_invalid(number) for number in range(16)))
@@ -184,7 +186,7 @@ async def exercise(urls, requests, concurrency):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--image', default='aeion-framework:1.1.9')
+    parser.add_argument('--image', default='aeion-framework:1.1.10')
     parser.add_argument('--requests', type=int, default=2000)
     parser.add_argument('--concurrency', type=int, default=128)
     parser.add_argument('--output', type=Path)

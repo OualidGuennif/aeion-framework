@@ -1,6 +1,6 @@
 # Final global review
 
-Edition 1.1.9 · 12 November 2026. The change records from [1.1.3](#edition-113) to [1.1.9](#edition-119) describe the latest corrections; [1.1.2](#edition-112) describes the file commands and [1.1.1](#edition-111) the Docker runtime. Earlier sections are historical. Their limits and measurements apply to those editions unless a later section explicitly updates them.
+Edition 1.1.10 · 12 December 2026. The change records from [1.1.3](#edition-113) to [1.1.10](#edition-1110) describe the latest corrections; [1.1.2](#edition-112) describes the file commands and [1.1.1](#edition-111) the Docker runtime. Earlier sections are historical. Their limits and measurements apply to those editions unless a later section explicitly updates them.
 
 ## Verdict
 
@@ -455,6 +455,42 @@ evidence of an unbounded distributed write architecture, multi-region storage co
 qualification, production identity controls or an enterprise capacity SLO. The full repository's service
 deployment guide defines the runtime settings and reproduction commands. This remains a reference
 implementation, reviewed and tested by its author rather than an independent assessor.
+
+## Edition 1.1.10
+
+12 December 2026. Hardening of release trust and of the service transport. The format stays
+`axiomspec/0.3`.
+
+- **Trusted genesis pins.** A genesis is approved by the keys it declares itself, so the files of a store
+  cannot say which genesis of a project to trust. `release_store.verify` now takes pins, project id to
+  genesis digest, given as `--trusted-genesis PROJECT=DIGEST` to `qa/release_store.py`, to
+  `axiom.py verify-store` and to the service. With a pin, every other genesis of the project fails with
+  `UNTRUSTED_GENESIS`, its descendants fail with `BASELINE_NOT_ACCEPTED`, and the accepted head comes
+  from the pinned chain; a sandbox service does not start unless the pinned genesis is held and the
+  snapshot verifies with status `pass` against that pinned chain. A pin that names a held release that is not a genesis of the project is
+  `INVALID_GENESIS_PIN`; a pin that names nothing held leaves the store incomplete, and a pin of a project
+  with no held release at all leaves it incomplete and lists the project in `missing_projects`. Without a pin, a
+  project that holds two geneses is `MULTIPLE_GENESIS` and has no accepted head; a project with one
+  genesis keeps its verdict. Each project now reports `genesis`: its digest and whether it is pinned.
+- **Impact stays within the trusted chain.** When no release of a project passes, the impact report
+  examines every head of the chain that descends from the pin, held or named by digest, so a higher
+  release on another branch cannot hide a consumer. A release with invalid references, or whose chain
+  reaches a link that does not name its baseline by version and digest, is never examined and does not
+  hide its baseline, nor does a refused release hide one that is not refused, so it can no longer fail
+  the whole report or mask a consumer. A project it cannot
+  represent is listed in the new `excluded` field with its reason instead of being left out silently;
+  the provider itself is never listed.
+- **A Host check on every route.** REST routes now check the `Host` header as the MCP endpoint does:
+  `127.0.0.1`, `localhost` or `[::1]` with a port, and each `--allowed-host` value. Any other answers
+  421 `INVALID_HOST` before the request takes an admission slot or has its body read. The health probes
+  are exempt. A deployment that reaches REST under another name must list it with `--allowed-host`.
+- **Writes declare JSON.** The three writes require `Content-Type: application/json`, optionally with
+  `charset=utf-8`, and answer 415 `UNSUPPORTED_MEDIA_TYPE` before the body is parsed.
+
+Neither transport check is authentication. The contract adds `Project.genesis`, `Impact.excluded`, 415 on
+the writes and 421 on every `/v1` operation. The container qualification now sends the JSON content type
+with its uploads. Twenty-one package tests and ten service tests were added: the package suite has 268 tests,
+the example 34 and the service 71. No dependency was added.
 
 ## Edition 1.1.9
 

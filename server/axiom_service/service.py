@@ -43,9 +43,12 @@ def not_found(what):
 
 
 class Service:
-    def __init__(self, store_paths, mode='sandbox', snapshot=None, repository=None, include=('.',), exclude=(), lock_timeout=1):
+    def __init__(self, store_paths, mode='sandbox', snapshot=None, repository=None, include=('.',), exclude=(), lock_timeout=1,
+                 trusted_genesis=None):
         if mode not in MODES:
             raise ValueError('mode is sandbox or organization')
+        # Project id -> the genesis digest the operator trusts. The store alone cannot say which genesis to trust.
+        self.trusted_genesis = release_store.trusted_pins(trusted_genesis)
         self.mode, self.paths = mode, [Path(path).resolve() for path in store_paths]
         if lock_timeout < 0:
             raise ValueError('lock_timeout must not be negative')
@@ -64,6 +67,21 @@ class Service:
             self.only = snapshot or held[0]
             if self.only not in self.store.releases:
                 raise ValueError('The named snapshot is not in the store')
+            project_id = self.store.releases[self.only]['project']['id']
+            pin = self.trusted_genesis.get(project_id)
+            # Checked once: release files are immutable, so the verified chain of the snapshot cannot change while it is served.
+            if pin is not None:
+                verdict = self.verdict(self.only)
+                genesis_spec = self.store.releases.get(pin)
+                if (
+                    verdict['status'] != 'pass'
+                    or genesis_spec is None
+                    or genesis_spec['release']['previous'] is not None
+                    or release_store.genesis_of(self.store).get(self.only) != pin
+                ):
+                    raise ValueError(
+                        f"The snapshot does not verify against the pinned genesis of {project_id} (status: {verdict['status']})"
+                    )
             if repository is not None:
                 # Scanned now, so a path that does not exist stops the service instead of serving an empty index.
                 self.reads_code = True
@@ -160,7 +178,7 @@ class Service:
 
     def verify(self):
         if self.report is None:
-            self.report = release_store.verify(self.store)
+            self.report = release_store.verify(self.store, self.trusted_genesis)
         return self.report
 
     def verdict(self, key):
@@ -252,7 +270,7 @@ class Service:
                            for r in report['releases'] if r['project_id'] == project_id),
                           key=lambda r: (release_store.version_tuple(r['version']), r['spec_sha256']))
         return dict(project_id=project_id, releases=releases, head=project['head'], accepted_head=project['accepted_head'],
-                    tied_heads=project['tied_heads'], orphaned_heads=project['orphaned_heads'])
+                    genesis=project['genesis'], tied_heads=project['tied_heads'], orphaned_heads=project['orphaned_heads'])
 
     def _getRelease(self, digest):
         return self.release(digest)

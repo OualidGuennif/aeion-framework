@@ -16,12 +16,12 @@ sys.path.insert(0, str(SERVER))
 from axiom_service.__main__ import arguments  # noqa: E402
 from axiom_service import __main__ as startup  # noqa: E402
 from axiom_service.app import configured_app, create_app  # noqa: E402
-from axiom_service.http_limits import RequestLimits  # noqa: E402
+from axiom_service.http_limits import HostCheck, RequestLimits  # noqa: E402
 from axiom_service.service import MAX_BODY_BYTES, Service  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from starlette.responses import Response  # noqa: E402
-from test_service import Case, LEDGER, canonical, digest  # noqa: E402
+from test_service import Case, JSON, LEDGER, LOCAL, canonical, digest  # noqa: E402
 import release_store  # noqa: E402
 import spec_parts  # noqa: E402
 
@@ -29,7 +29,7 @@ import spec_parts  # noqa: E402
 class Runtime(Case):
     def limited(self, service=None, **options):
         service = service or Service([self.store], 'organization')
-        client = TestClient(create_app(service, **options))
+        client = TestClient(create_app(service, **options), base_url=LOCAL)
         client.__enter__()
         self.addCleanup(client.__exit__, None, None, None)
         return service, client
@@ -125,7 +125,7 @@ class Runtime(Case):
         invalid = dict(self.identity, nodes=[0] * 400000)
         raw = canonical(invalid)
         self.assertLess(len(raw), MAX_BODY_BYTES)
-        response = client.put('/v1/releases/' + digest(raw), content=raw)
+        response = client.put('/v1/releases/' + digest(raw), content=raw, headers=JSON)
         self.assertEqual((response.status_code, response.json()['code']), (422, 'INVALID_DOCUMENT'))
         self.assertLess(len(response.content), 2048)
 
@@ -139,12 +139,12 @@ class Runtime(Case):
             type='object', properties={'x': dict(type='integer', minimum=0, maximum=10)}, required=['x'],
             additionalProperties=False, enum=[{'x': 1}]))]
         key = digest(canonical(baseline))
-        self.assertEqual(client.put('/v1/releases/' + key, content=canonical(baseline)).json()['status'], 'pass')
+        self.assertEqual(client.put('/v1/releases/' + key, content=canonical(baseline), headers=JSON).json()['status'], 'pass')
         candidate = copy.deepcopy(baseline)
         candidate['release'] = dict(version='1.1.0', previous=dict(version='1.0.0', spec_sha256=key), compatibility=[])
         candidate['environments'][0]['schema']['enum'].append({'x': 2})
         key = digest(canonical(candidate))
-        response = client.put('/v1/releases/' + key, content=canonical(candidate))
+        response = client.put('/v1/releases/' + key, content=canonical(candidate), headers=JSON)
         self.assertEqual((response.status_code, response.json()['status']), (200, 'pass'))
         response = client.get(f'/v1/releases/{self.head}/verdict')
         self.assertEqual((response.status_code, response.json()['status']), (200, 'pass'))
@@ -161,7 +161,7 @@ class Runtime(Case):
         for band in invalid['approval']['policy'].values():
             band['approvers'] = 0
         key = digest(canonical(invalid))
-        response = client.put('/v1/releases/' + key, content=canonical(invalid))
+        response = client.put('/v1/releases/' + key, content=canonical(invalid), headers=JSON)
         self.assertEqual((response.status_code, response.json()['status']), (200, 'fail'))
         self.assertTrue(any('INVALID_ENVIRONMENT_SCHEMA' in e['message'] for e in response.json()['errors']))
         loaded = Service([self.store], 'organization').call('getVerdict', digest=key)
@@ -194,12 +194,12 @@ class Runtime(Case):
         candidate = self.successor(self.spec, '1.1.1')
         key = digest(canonical(candidate))
         with mock.patch('axiom_service.service.os.fsync', side_effect=OSError(errno.ENOSPC, 'full storage')):
-            response = client.put(f'/v1/releases/{key}', content=canonical(candidate))
+            response = client.put(f'/v1/releases/{key}', content=canonical(candidate), headers=JSON)
         self.assertEqual((response.status_code, response.json()['code']), (503, 'STORAGE_UNAVAILABLE'))
         self.assertFalse((self.store / f'{key}.json').exists())
         self.assertFalse(list(self.store.glob('.incoming-*')))
         self.assertEqual(client.get(f'/v1/releases/{key}').status_code, 404)
-        self.assertEqual(client.put(f'/v1/releases/{key}', content=canonical(candidate)).status_code, 200)
+        self.assertEqual(client.put(f'/v1/releases/{key}', content=canonical(candidate), headers=JSON).status_code, 200)
         self.assertEqual(Service([self.store], 'organization').call('getRelease', digest=key), candidate)
 
     def test_a_modified_part_invalidates_a_cached_release(self):
@@ -265,6 +265,26 @@ class BodyDeadline(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(messages[0]['status'], 200)
 
 
+class HostHeader(unittest.IsolatedAsyncioTestCase):
+    async def test_a_request_without_one_host_is_refused_before_the_app_is_called(self):
+        called = []
+
+        async def downstream(scope, receive, send):
+            called.append(scope['path'])
+            await Response(b'ok')(scope, receive, send)
+
+        middleware = HostCheck(downstream, ['127.0.0.1:*'])
+        for headers in ([], [(b'host', b'127.0.0.1:8787'), (b'host', b'127.0.0.1:8787')]):
+            messages = []
+
+            async def send(message):
+                messages.append(message)
+
+            await middleware(dict(type='http', method='GET', path='/v1/snapshots', headers=headers), None, send)
+            self.assertEqual((messages[0]['status'], json.loads(messages[1]['body'])['code']), (421, 'INVALID_HOST'))
+        self.assertEqual(called, [])
+
+
 class Startup(unittest.TestCase):
     def test_runtime_defaults_and_environment_overrides(self):
         with mock.patch.dict(os.environ, AXIOM_WORKERS='2', AXIOM_MAX_INFLIGHT='8', AXIOM_BODY_TIMEOUT='4'):
@@ -281,6 +301,24 @@ class Startup(unittest.TestCase):
             self.assertEqual(json.loads(os.environ['AXIOM_SERVICE_OPTIONS'])['http']['allowed_origins'],
                              ['https://spec.example.test', 'https://agents.example.test'])
             self.assertTrue(run.call_args.kwargs['factory'])
+
+    def test_trusted_geneses_are_parsed_at_startup_and_reach_each_worker_factory(self):
+        first, second = 'a' * 64, 'b' * 64
+        options = arguments(['--store', '/data', '--trusted-genesis', f'PROJECT-001={first}', '--trusted-genesis', f'PROJECT-002={second}',
+                             '--trusted-genesis', f'PROJECT-001={first}'])
+        self.assertEqual(options.trusted_genesis, {'PROJECT-001': first, 'PROJECT-002': second})
+        self.assertEqual(arguments(['--store', '/data']).trusted_genesis, {})
+        for value in ('PROJECT-001', f'project-001={first}', 'PROJECT-001=abc', f'PROJECT-001={first.upper()}'):
+            with self.assertRaises(SystemExit) as stopped, mock.patch('sys.stderr'):
+                arguments(['--store', '/data', '--trusted-genesis', value])
+            self.assertEqual(stopped.exception.code, 2, value)
+        with self.assertRaises(SystemExit), mock.patch('sys.stderr'):
+            arguments(['--store', '/data', '--trusted-genesis', f'PROJECT-001={first}', '--trusted-genesis', f'PROJECT-001={second}'])
+        with mock.patch.object(sys, 'argv', ['axiom_service', '--store', '/data', '--trusted-genesis', f'PROJECT-001={first}']), \
+                mock.patch.dict(os.environ), mock.patch.object(startup.uvicorn, 'run'):
+            startup.main()
+            settings = json.loads(os.environ['AXIOM_SERVICE_OPTIONS'])
+        self.assertEqual(settings['service']['trusted_genesis'], {'PROJECT-001': first})
 
 
 if __name__ == '__main__':

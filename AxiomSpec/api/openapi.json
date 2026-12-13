@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AxiomSpec service interface",
-    "version": "1.1.9",
-    "description": "Read access to immutable releases for coding agents, and release management for an organization. Every read is a GET on a release named by digest. An answer that is a function of the release alone never changes and can be cached without limit; an answer that also reads the code beside the release (index, lookup, trace, gaps, when the service was started on a repository) carries an ETag and is revalidated, because the digest does not cover the code. A sandbox can allow the service read-only by HTTP method. Errors are RFC 9457 problem documents, including INTERNAL_ERROR with status 500 for a defect of the service. Rules: docs/19_SERVICE_INTERFACE.md. Runtime admission and body limits apply to REST and MCP; application overload returns a problem document, while Uvicorn may return a plain 503 before application dispatch. Health probes are transport operations."
+    "version": "1.1.10",
+    "description": "Read access to immutable releases for coding agents, and release management for an organization. Every read is a GET on a release named by digest. An answer that is a function of the release alone never changes and can be cached without limit; an answer that also reads the code beside the release (index, lookup, trace, gaps, when the service was started on a repository) carries an ETag and is revalidated, because the digest does not cover the code. A sandbox can allow the service read-only by HTTP method. Errors are RFC 9457 problem documents, including INTERNAL_ERROR with status 500 for a defect of the service. Rules: docs/19_SERVICE_INTERFACE.md. Runtime admission and body limits apply to REST and MCP; application overload returns a problem document, while Uvicorn may return a plain 503 before application dispatch. Health probes are transport operations. Every route but the health probes answers only under an accepted Host header, for REST and MCP alike: 127.0.0.1, localhost or [::1] with any port, and each value given with --allowed-host; any other is 421 INVALID_HOST. A write declares Content-Type: application/json, or it is 415 UNSUPPORTED_MEDIA_TYPE before its body is parsed. Neither is authentication."
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "tags": [
@@ -75,6 +75,16 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -170,6 +180,16 @@
           },
           "413": {
             "description": "PAYLOAD_TOO_LARGE: a REST or MCP request body exceeds one MiB.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -302,6 +322,16 @@
           },
           "413": {
             "description": "PAYLOAD_TOO_LARGE: a REST or MCP request body exceeds one MiB.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -461,6 +491,16 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -626,6 +666,16 @@
                 }
               }
             }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-mcp-tool": "axiom_trace"
@@ -771,6 +821,16 @@
                 }
               }
             }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-mcp-tool": "axiom_gaps"
@@ -779,7 +839,7 @@
     "/v1/projects/{project_id}": {
       "get": {
         "operationId": "getProject",
-        "summary": "The releases of one project, its head, its accepted head and any fork (AX-L-010).",
+        "summary": "The releases of one project, its head, its accepted head, its genesis and any fork (AX-L-010).",
         "tags": [
           "organization"
         ],
@@ -850,6 +910,16 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -931,6 +1001,16 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -1023,6 +1103,26 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE: the body is not declared as application/json; a charset=utf-8 parameter is accepted.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -1111,6 +1211,16 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -1213,6 +1323,26 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE: the body is not declared as application/json; a charset=utf-8 parameter is accepted.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -1301,6 +1431,16 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -1416,6 +1556,16 @@
                 }
               }
             }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -1524,6 +1674,16 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -1639,6 +1799,16 @@
                 }
               }
             }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-mcp-tool": "axiom_impact"
@@ -1745,6 +1915,26 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE: the body is not declared as application/json; a charset=utf-8 parameter is accepted.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "421": {
+            "description": "INVALID_HOST: the Host header is not one this service accepts: 127.0.0.1, localhost or [::1] with any port, or a value given with --allowed-host.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -3222,7 +3412,32 @@
                 "type": "null"
               }
             ],
-            "description": "The highest release whose own checks and complete baseline chain pass, or null when none passes. A genesis still needs a trusted digest pin; the head is the highest version whatever its status."
+            "description": "The highest release whose own checks and complete baseline chain pass, or null when none passes. With a pinned genesis it descends from the pin. It is also null when the project holds two unpinned geneses, or when its pin names a held release that is not its genesis. The head is the highest version whatever its status."
+          },
+          "genesis": {
+            "type": "object",
+            "description": "The genesis whose chain may supply the accepted head: the pinned digest when the service was started with --trusted-genesis for this project, held or not; otherwise the one genesis held, or null when none or several are held. A genesis is governed by its own keys, so pinned false means no trusted channel vouched for it.",
+            "properties": {
+              "spec_sha256": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pinned": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "spec_sha256",
+              "pinned"
+            ],
+            "additionalProperties": false
           },
           "tied_heads": {
             "type": "array",
@@ -3246,6 +3461,7 @@
           "releases",
           "head",
           "accepted_head",
+          "genesis",
           "tied_heads",
           "orphaned_heads"
         ],
@@ -3442,7 +3658,35 @@
             "const": "axiomspec-impact/0.1"
           },
           "consumers": {
-            "type": "array"
+            "type": "array",
+            "description": "One entry per examined release and import of the provider, sorted by spec_sha256. A pinned project with no accepted head is examined at every head of its trusted chain, so it may appear once per examined release."
+          },
+          "excluded": {
+            "type": "array",
+            "description": "Projects left out because no release of theirs can stand for them, sorted by project_id: MULTIPLE_GENESIS, two unpinned geneses; INVALID_GENESIS_PIN, a pin that names a held release that is not the project's genesis; TRUSTED_GENESIS_NOT_HELD, no held release descends from the pinned genesis, held or named by digest, or no release of the pinned project is held at all; ALL_RELEASES_INVALID, no usable release: every candidate has invalid references or a chain that reaches a link that does not name its baseline by version and digest. The provider is never listed.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "project_id": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9_]*-[0-9]{3,6}$"
+                },
+                "reason": {
+                  "enum": [
+                    "MULTIPLE_GENESIS",
+                    "INVALID_GENESIS_PIN",
+                    "TRUSTED_GENESIS_NOT_HELD",
+                    "ALL_RELEASES_INVALID"
+                  ]
+                }
+              },
+              "required": [
+                "project_id",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100000
           }
         },
         "required": [
@@ -3451,6 +3695,7 @@
           "comparison",
           "required_step",
           "consumers",
+          "excluded",
           "limitations"
         ]
       },

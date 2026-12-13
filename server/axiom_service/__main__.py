@@ -38,8 +38,10 @@ def arguments(argv=None):
     parser.add_argument('--exclude', nargs='*', default=[], help='paths under --repo left out of the scan')
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=os.environ.get('AXIOM_PORT', '8787'))
-    parser.add_argument('--allowed-host', action='append', default=[], help='extra Host value the MCP endpoint accepts, such as host.openshell.internal:8787')
+    parser.add_argument('--allowed-host', action='append', default=[], help='extra Host value REST and MCP accept, such as host.openshell.internal:8787')
     parser.add_argument('--allowed-origin', action='append', default=[], help='extra MCP Origin value, such as https://spec.example.com; repeat for each origin')
+    parser.add_argument('--trusted-genesis', action='append', default=[], metavar='PROJECT=DIGEST',
+                        help='the genesis digest trusted for a project, received through a trusted channel; repeat per project')
     parser.add_argument('--workers', type=positive, default=os.environ.get('AXIOM_WORKERS', '1'))
     parser.add_argument('--max-inflight', type=positive, default=os.environ.get('AXIOM_MAX_INFLIGHT', '32'))
     parser.add_argument('--body-timeout', type=seconds, default=os.environ.get('AXIOM_BODY_TIMEOUT', '15'))
@@ -53,6 +55,11 @@ def arguments(argv=None):
     options = parser.parse_args(argv)
     if not 0 <= options.port <= 65535:
         parser.error('--port must be between 0 and 65535')
+    from .service import release_store  # the package's own pin checks; imported once the arguments parse
+    try:
+        options.trusted_genesis = release_store.parse_pins(options.trusted_genesis)
+    except ValueError as error:
+        parser.error(f'--trusted-genesis: {error}')
     return options
 
 
@@ -62,7 +69,8 @@ def main():
     options = arguments()
     os.environ['AXIOM_SERVICE_OPTIONS'] = json.dumps(dict(
         service=dict(store_paths=options.store, mode=options.mode, snapshot=options.snapshot, repository=options.repo,
-                     include=options.include, exclude=options.exclude, lock_timeout=options.store_wait),
+                     include=options.include, exclude=options.exclude, lock_timeout=options.store_wait,
+                     trusted_genesis=options.trusted_genesis),
         http=dict(allowed_hosts=options.allowed_host, allowed_origins=options.allowed_origin,
                   max_inflight=options.max_inflight, body_timeout=options.body_timeout)))
     uvicorn.run('axiom_service.app:configured_app', factory=True, workers=options.workers,
