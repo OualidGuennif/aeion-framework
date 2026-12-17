@@ -8,6 +8,8 @@ CONSTRAINTS = ROOT / 'server' / 'constraints.txt'
 REQUIREMENTS = (ROOT / 'server' / 'requirements.txt', ROOT / 'AxiomSpec' / 'qa' / 'requirements-qa.txt')
 PIN = re.compile(r'^([A-Za-z0-9][A-Za-z0-9._-]*)==([A-Za-z0-9][A-Za-z0-9.+!_-]*)$')
 HASH = re.compile(r'^--hash=sha256:[0-9a-f]{64}$')
+# Global options the lock passes to every install that uses it: wheels only, in hash mode.
+OPTIONS = ('--only-binary=:all:', '--require-hashes')
 
 
 def normalized(name):
@@ -25,9 +27,17 @@ def parse(text):
 
 
 def lock(text=None):
-    """Map each normalized name to its (version, hashes), failing on any malformed or duplicate entry."""
-    pins = {}
+    """The lock's global options, and each normalized name mapped to its (version, hashes).
+
+    Fails on an option after the first pin and on any other malformed, unhashed or duplicate line.
+    """
+    options, pins = [], {}
     for fields in parse(CONSTRAINTS.read_text(encoding='utf-8') if text is None else text):
+        if fields == [fields[0]] and fields[0] in OPTIONS:
+            if pins:
+                raise ValueError(f'{fields[0]} must come before the first pin')
+            options.append(fields[0])
+            continue
         pin = PIN.match(fields[0])
         if not pin:
             raise ValueError(f'not a name==version pin: {fields[0]}')
@@ -38,7 +48,7 @@ def lock(text=None):
         if name in pins:
             raise ValueError(f'duplicate pin for {name}')
         pins[name] = pin.group(2), hashes
-    return pins
+    return options, pins
 
 
 def dockerfile_install():
@@ -52,20 +62,27 @@ def dockerfile_install():
 
 class DependencyLock(unittest.TestCase):
     def test_every_constraint_is_an_exact_pin_with_sha256_hashes(self):
-        self.assertTrue(lock())  # lock() raises on a malformed, unhashed or duplicate entry
+        self.assertTrue(lock()[1])  # lock() raises on a malformed, unhashed or duplicate entry
 
-    def test_a_pin_without_a_hash_or_a_duplicate_pin_is_rejected(self):
+    def test_the_lock_forces_wheels_only_and_hash_mode_before_the_first_pin(self):
+        self.assertCountEqual(lock()[0], OPTIONS)
+
+    def test_an_unhashed_duplicate_or_unexpected_line_is_rejected(self):
         for content, error in (('h11==0.16.0\n', 'needs only valid'),
                                ('h11==0.16.0 --hash=sha256:' + '0' * 63 + '\n', 'needs only valid'),
                                ('h11>=0.16 --hash=sha256:' + '0' * 64 + '\n', 'not a name==version'),
                                ('Typing_Extensions==4.16.0 --hash=sha256:' + '0' * 64 + '\n'
-                                'typing-extensions==4.16.0 --hash=sha256:' + '1' * 64 + '\n', 'duplicate')):
+                                'typing-extensions==4.16.0 --hash=sha256:' + '1' * 64 + '\n', 'duplicate'),
+                               ('h11==0.16.0 --hash=sha256:' + '0' * 64 + '\n--require-hashes\n', 'before the first pin'),
+                               ('--only-binary=:none:\n', 'not a name==version'),
+                               ('--index-url https://example.invalid/simple\n', 'not a name==version'),
+                               ('-r other.txt\n', 'not a name==version')):
             with self.subTest(content=content):
                 with self.assertRaisesRegex(ValueError, error):
                     lock(content)
 
     def test_every_requirement_is_pinned_at_its_locked_version(self):
-        pins = lock()
+        pins = lock()[1]
         for path in REQUIREMENTS:
             for fields in entries(path):
                 with self.subTest(file=path.name, requirement=fields[0]):
