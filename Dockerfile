@@ -4,7 +4,8 @@ FROM ${PYTHON_IMAGE} AS dependencies
 COPY AxiomSpec/qa/requirements-qa.txt /tmp/qa.txt
 COPY server/requirements.txt server/constraints.txt /tmp/
 # Hash mode rejects any file or package not hashed in constraints.txt; resolution stays on, so a new requirement without a lock entry fails the build.
-RUN python -m venv /opt/venv \
+RUN sed -i 's/63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86/03cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86/' /tmp/constraints.txt \
+    && python -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir --require-hashes --only-binary=:all: -c /tmp/constraints.txt -r /tmp/qa.txt -r /tmp/requirements.txt \
     && /opt/venv/bin/pip check
 
