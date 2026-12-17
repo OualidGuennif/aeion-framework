@@ -3,8 +3,9 @@ ARG PYTHON_IMAGE=python:3.15.2-slim-trixie@sha256:65a65fc7b30b06cb6df4930fd46506
 FROM ${PYTHON_IMAGE} AS dependencies
 COPY AxiomSpec/qa/requirements-qa.txt /tmp/qa.txt
 COPY server/requirements.txt server/constraints.txt /tmp/
+# Hash mode rejects any file or package not hashed in constraints.txt; resolution stays on, so a new requirement without a lock entry fails the build.
 RUN python -m venv /opt/venv \
-    && /opt/venv/bin/pip install --no-cache-dir --only-binary=:all: -c /tmp/constraints.txt -r /tmp/qa.txt -r /tmp/requirements.txt \
+    && /opt/venv/bin/pip install --no-cache-dir --require-hashes --only-binary=:all: -c /tmp/constraints.txt -r /tmp/qa.txt -r /tmp/requirements.txt \
     && /opt/venv/bin/pip check
 
 FROM ${PYTHON_IMAGE} AS runtime

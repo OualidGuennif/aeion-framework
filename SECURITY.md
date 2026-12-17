@@ -13,6 +13,7 @@ To defend against cascading supply-chain compromises across PyPI, npm, Docker Hu
 3. **Adding or Updating a Dependency**:
    - Prefer Renovate PRs after the 14-day window.
    - For manual additions, verify package age (≥ 14 days), update the lockfile with hashes, and confirm CI passes before merge.
+   - Python's hashed lockfile is `server/constraints.txt`: every direct and transitive pin with the sha256 of each file PyPI publishes for it, and it forces wheels-only and hash mode (`--only-binary=:all:`, `--require-hashes`) for every install that uses it. Renovate updates a pin and its hashes together; by hand, run `hashin -r server/constraints.txt <name>==<version>` and pin the same version in `server/requirements.txt` or `AxiomSpec/qa/requirements-qa.txt`.
 4. **Critical CVE Fast-Lane Exception**:
    - The 14-day quarantine may be bypassed **only** for a verified critical security vulnerability (CVE / GHSA / CISA KEV matching our SBOM).
    - Document the exact CVE/GHSA ID in the PR description, apply a targeted version pin (or Renovate `cve-fast-lane` PR), and require explicit owner approval before merge.

@@ -22,7 +22,8 @@ and approvals. The image does not silently seed the store with the example or fi
 
 The Dockerfile uses the official Python 3.15.2 `slim-trixie` image, pinned by its multi-platform digest.
 Dependencies are installed in a separate stage from the existing requirements and tested transitive
-constraints, using binary wheels. Runtime contains no compiler toolchain and runs as UID/GID 10001.
+constraints, using binary wheels. pip runs with `--require-hashes`, so every wheel must match a sha256 hash
+in `server/constraints.txt`. Runtime contains no compiler toolchain and runs as UID/GID 10001.
 Only the package, service and license are copied. The context allowlist excludes local environments,
 Git metadata and common credential paths (`.env`, `.aws`, `.ssh`, PEM/key files). Build from a reviewed
 checkout and keep secrets out of the package. Rebuild and qualify dependency/base updates before changing their pins.
