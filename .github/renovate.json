@@ -10,6 +10,9 @@
   "prHourlyLimit": 4,
   "prConcurrentLimit": 6,
   "dependencyDashboard": true,
+  "pip_requirements": {
+    "managerFilePatterns": ["/^server/constraints\\.txt$/"]
+  },
   "vulnerabilityAlerts": {
     "enabled": true,
     "minimumReleaseAge": "0 days",
