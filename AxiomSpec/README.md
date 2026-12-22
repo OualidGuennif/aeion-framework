@@ -2,7 +2,7 @@
 
 A format for product specifications that a program can check, with stable IDs, typed links, bounded constraints and evidence from executed tests.
 
-**Edition 1.1.10 · 12 December 2026**
+**Edition 1.1.11 · 22 December 2026**
 Specification format: `axiomspec/0.3` · Profile: `AX-CORE-0.3` · Report format: `axiomspec-report/0.4`.
 
 This package holds the contracts for a local requirements workflow and what an implementation needs to follow them: JSON schemas, a worked example with a reference implementation and executed tests, reference checks for releases, approvals and a release store, a service interface with reference queries, migrations from formats 0.1 and 0.2, and the QA that checks the package itself. The local `axiom.py` command checks a supplied specification and generates its Markdown reading view. It does not implement the full product-phase engine or a runner adapter, and the queries are reference code. [aeion-factory](https://github.com/OualidGuennif/aeion-factory) has an engine built from edition 0.3.0 of these contracts; it reads format 0.1, and this package's QA does not test it.
@@ -94,6 +94,8 @@ Edition 1.1.8 reports an unreadable source directory instead of silently droppin
 Edition 1.1.9 fixes recovery after a reader blocks the reference ledger's commit. The failed operation now rolls back its refund and audit row, and the connection can retry after the reader releases its lock. The [change record](REVIEW.md#edition-119) has the details.
 
 Edition 1.1.10 lets an operator pin the trusted genesis of each project with `--trusted-genesis PROJECT=DIGEST`. With a pin, every other genesis of the project fails; without one, a project that holds two geneses has no accepted head, and impact lists the projects it leaves out. The service now checks the `Host` header on REST as it does on MCP, and a write must declare `application/json`. The [change record](REVIEW.md#edition-1110) has the details.
+
+Edition 1.1.11 returns `400 SNAPSHOT_REQUIRED` instead of `404 NOT_FOUND` when a caller requests `/v1/snapshots/current/...` against an organization-mode service, keeping ambiguous snapshot resolution distinct from an absent requirement ID, and adds repository dogfooding (`AGENTS.md`, `knowledge/`, and self-specification `spec/aeion-framework.spec.json` `PROJECT-010`). The [change record](REVIEW.md#edition-1111) has the details.
 
 ## Commands
 

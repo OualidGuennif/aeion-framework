@@ -1,0 +1,350 @@
+{
+  "format": "axiomspec/0.3",
+  "profile": "AX-CORE-0.3",
+  "release": {
+    "version": "1.1.11",
+    "previous": null,
+    "compatibility": []
+  },
+  "project": {
+    "id": "PROJECT-010",
+    "name": "Aeion Framework Reference Service",
+    "description": "Self-specification of the AxiomSpec 0.3 reference HTTP and MCP service (server/axiom_service/).",
+    "owner": "ACTOR-001",
+    "mode": "product",
+    "weight_minor_units": 1
+  },
+  "actors": [
+    {
+      "id": "ACTOR-001",
+      "name": "Framework maintainer",
+      "type": "human_role",
+      "binding_status": "asserted"
+    },
+    {
+      "id": "ACTOR-002",
+      "name": "Coding agent client",
+      "type": "ai",
+      "binding_status": "asserted"
+    }
+  ],
+  "approval": {
+    "policy": {
+      "low": { "approvers": 0, "methods": [] },
+      "medium": { "approvers": 1, "methods": [] },
+      "high": { "approvers": 1, "methods": [] },
+      "critical": { "approvers": 1, "methods": ["sso_mfa"] }
+    },
+    "keys": [
+      {
+        "id": "KEY-001",
+        "actor_id": "ACTOR-001",
+        "method": "sso_mfa",
+        "algorithm": "ed25519",
+        "public_key": "pNcxjJoFBL7VdWH1Z32ScJNm+1T4n/a8c8jgatu6eko=",
+        "attests": false
+      }
+    ]
+  },
+  "imports": [],
+  "exports": ["REQ-001", "REQ-002", "REQ-004", "TERM-001"],
+  "sources": [
+    {
+      "id": "SRC-001",
+      "type": "document",
+      "locator": "AxiomSpec/docs/19_SERVICE_INTERFACE.md",
+      "capture_sha256": null,
+      "review_state": "reviewed"
+    }
+  ],
+  "environments": [],
+  "flags": [],
+  "nodes": [
+    {
+      "id": "GOAL-001",
+      "kind": "Goal",
+      "revision": 1,
+      "status": "active",
+      "title": "Fail-closed deterministic requirement serving",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-001",
+      "source_ids": ["SRC-001"],
+      "data": {
+        "description": "Coding agents and organizations receive unambiguous, bounded, fail-closed answers from immutable releases.",
+        "success_measure": "Zero ambiguous error codes, zero silent stale scans, and 100% parity between HTTP and MCP transports."
+      }
+    },
+    {
+      "id": "TERM-001",
+      "kind": "Term",
+      "revision": 1,
+      "status": "active",
+      "title": "Snapshot digest",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-001",
+      "source_ids": ["SRC-001"],
+      "data": {
+        "definition": "The 64-character lowercase SHA-256 hex digest of a canonical AxiomSpec 0.3 release document, or the alias `current` in single-snapshot sandbox mode.",
+        "aliases": ["release digest"],
+        "unit": null,
+        "context": "AxiomSpec service interface"
+      }
+    },
+    {
+      "id": "REQ-001",
+      "kind": "Requirement",
+      "revision": 1,
+      "status": "active",
+      "title": "Resolve `current` alias only in sandbox mode",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-001",
+      "source_ids": ["SRC-001"],
+      "data": {
+        "category": "functional",
+        "priority": "must",
+        "risk": "high",
+        "weight_minor": 65,
+        "verification_mode": "executable",
+        "pattern": "composite",
+        "conditions": ["the service runs in sandbox mode with one pinned release"],
+        "trigger": "a read request names `current` as the snapshot digest",
+        "feature": null,
+        "subject": "AxiomService",
+        "response": "resolve `current` to the single pinned snapshot digest and mark responses non-cacheable",
+        "flag_id": null
+      }
+    },
+    {
+      "id": "REQ-002",
+      "kind": "Requirement",
+      "revision": 1,
+      "status": "active",
+      "title": "Return 400 SNAPSHOT_REQUIRED for `current` in organization mode",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-001",
+      "source_ids": ["SRC-001"],
+      "data": {
+        "category": "quality",
+        "priority": "must",
+        "risk": "high",
+        "weight_minor": 70,
+        "verification_mode": "executable",
+        "pattern": "composite",
+        "conditions": ["the service runs in organization mode"],
+        "trigger": "a read request names `current` instead of a release digest",
+        "feature": null,
+        "subject": "AxiomService",
+        "response": "return HTTP 400 with problem code SNAPSHOT_REQUIRED instead of 404 NOT_FOUND so clients never mistake an ambiguous snapshot for a missing requirement ID",
+        "flag_id": null
+      }
+    },
+    {
+      "id": "REQ-003",
+      "kind": "Requirement",
+      "revision": 1,
+      "status": "active",
+      "title": "Reject releases with invalid references",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-001",
+      "source_ids": ["SRC-001"],
+      "data": {
+        "category": "quality",
+        "priority": "must",
+        "risk": "high",
+        "weight_minor": 65,
+        "verification_mode": "executable",
+        "pattern": "event",
+        "conditions": [],
+        "trigger": "a release fails reference integrity checks",
+        "feature": null,
+        "subject": "AxiomService",
+        "response": "return HTTP 422 INVALID_DOCUMENT and refuse to serve a partial graph",
+        "flag_id": null
+      }
+    },
+    {
+      "id": "REQ-004",
+      "kind": "Requirement",
+      "revision": 1,
+      "status": "active",
+      "title": "Fail closed with 503 CODE_UNAVAILABLE when annotation scan fails",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-001",
+      "source_ids": ["SRC-001"],
+      "data": {
+        "category": "quality",
+        "priority": "must",
+        "risk": "high",
+        "weight_minor": 70,
+        "verification_mode": "executable",
+        "pattern": "composite",
+        "conditions": ["the service scans a repository in sandbox mode"],
+        "trigger": "an included source path disappears or becomes unreadable",
+        "feature": null,
+        "subject": "AxiomService",
+        "response": "return HTTP 503 CODE_UNAVAILABLE for code-dependent reads without returning a stale scan while keeping release-only context reads available",
+        "flag_id": null
+      }
+    },
+    {
+      "id": "REQ-005",
+      "kind": "Requirement",
+      "revision": 1,
+      "status": "active",
+      "title": "Enforce Host header allowlist on REST and MCP",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-001",
+      "source_ids": ["SRC-001"],
+      "data": {
+        "category": "security",
+        "priority": "must",
+        "risk": "critical",
+        "weight_minor": 95,
+        "verification_mode": "executable",
+        "pattern": "event",
+        "conditions": [],
+        "trigger": "a non-health request arrives with a Host header outside loopback and --allowed-host",
+        "feature": null,
+        "subject": "AxiomService",
+        "response": "reject the request with HTTP 421 INVALID_HOST before admission or body reading",
+        "flag_id": null
+      }
+    },
+    {
+      "id": "REQ-006",
+      "kind": "Requirement",
+      "revision": 1,
+      "status": "active",
+      "title": "Require explicit application/json Content-Type on writes",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-001",
+      "source_ids": ["SRC-001"],
+      "data": {
+        "category": "security",
+        "priority": "must",
+        "risk": "high",
+        "weight_minor": 70,
+        "verification_mode": "executable",
+        "pattern": "composite",
+        "conditions": ["the service runs in organization mode"],
+        "trigger": "a write request omits or mismatches Content-Type: application/json",
+        "feature": null,
+        "subject": "AxiomService",
+        "response": "return HTTP 415 UNSUPPORTED_MEDIA_TYPE before parsing the body",
+        "flag_id": null
+      }
+    },
+    {
+      "id": "REQ-007",
+      "kind": "Requirement",
+      "revision": 1,
+      "status": "active",
+      "title": "Enforce trusted genesis pins",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-001",
+      "source_ids": ["SRC-001"],
+      "data": {
+        "category": "security",
+        "priority": "must",
+        "risk": "critical",
+        "weight_minor": 95,
+        "verification_mode": "executable",
+        "pattern": "composite",
+        "conditions": ["a trusted genesis pin is configured for a project"],
+        "trigger": "a release descends from an unpinned genesis",
+        "feature": null,
+        "subject": "AxiomService",
+        "response": "fail verification with UNTRUSTED_GENESIS and exclude unpinned chains from accepted heads",
+        "flag_id": null
+      }
+    },
+    {
+      "id": "REQ-008",
+      "kind": "Requirement",
+      "revision": 1,
+      "status": "active",
+      "title": "Preserve immutable content-addressed storage",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-001",
+      "source_ids": ["SRC-001"],
+      "data": {
+        "category": "quality",
+        "priority": "must",
+        "risk": "high",
+        "weight_minor": 70,
+        "verification_mode": "executable",
+        "pattern": "composite",
+        "conditions": ["the service runs in organization mode"],
+        "trigger": "a write targets an existing content-named path with different bytes",
+        "feature": null,
+        "subject": "AxiomService",
+        "response": "return HTTP 409 STORE_CONFLICT and never overwrite existing bytes",
+        "flag_id": null
+      }
+    },
+    {
+      "id": "REQ-009",
+      "kind": "Requirement",
+      "revision": 1,
+      "status": "active",
+      "title": "Bound paged query responses without truncating objects",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-001",
+      "source_ids": ["SRC-001"],
+      "data": {
+        "category": "quality",
+        "priority": "must",
+        "risk": "medium",
+        "weight_minor": 40,
+        "verification_mode": "executable",
+        "pattern": "ubiquitous",
+        "conditions": [],
+        "trigger": null,
+        "feature": null,
+        "subject": "AxiomService",
+        "response": "keep every paged response within 100 records and 32768 UTF-8 bytes and list overflowing objects in omissions without cutting them",
+        "flag_id": null
+      }
+    },
+    {
+      "id": "REQ-010",
+      "kind": "Requirement",
+      "revision": 1,
+      "status": "active",
+      "title": "Expose strictly read-only operations in sandbox mode",
+      "owner": "ACTOR-001",
+      "created_by": "ACTOR-001",
+      "source_ids": ["SRC-001"],
+      "data": {
+        "category": "security",
+        "priority": "must",
+        "risk": "critical",
+        "weight_minor": 90,
+        "verification_mode": "executable",
+        "pattern": "state",
+        "conditions": ["the service runs in sandbox mode"],
+        "trigger": null,
+        "feature": null,
+        "subject": "AxiomService",
+        "response": "omit all organization and write routes and authoring MCP tools",
+        "flag_id": null
+      }
+    }
+  ],
+  "edges": [
+    { "id": "EDGE-001", "relation": "satisfies", "origin": "declared", "rationale": "Single-snapshot alias resolution.", "from": "REQ-001", "to": "GOAL-001" },
+    { "id": "EDGE-002", "relation": "uses_term", "origin": "declared", "rationale": "Defines digest and current alias.", "from": "REQ-001", "to": "TERM-001" },
+    { "id": "EDGE-003", "relation": "satisfies", "origin": "declared", "rationale": "Prevents clients from treating ambiguous current as missing ID.", "from": "REQ-002", "to": "GOAL-001" },
+    { "id": "EDGE-004", "relation": "uses_term", "origin": "declared", "rationale": "Requires canonical digest in org mode.", "from": "REQ-002", "to": "TERM-001" },
+    { "id": "EDGE-005", "relation": "satisfies", "origin": "declared", "rationale": "Refuses invalid specs fail-closed.", "from": "REQ-003", "to": "GOAL-001" },
+    { "id": "EDGE-006", "relation": "satisfies", "origin": "declared", "rationale": "Prevents silent stale annotation scans.", "from": "REQ-004", "to": "GOAL-001" },
+    { "id": "EDGE-007", "relation": "satisfies", "origin": "declared", "rationale": "DNS rebinding protection across transports.", "from": "REQ-005", "to": "GOAL-001" },
+    { "id": "EDGE-008", "relation": "satisfies", "origin": "declared", "rationale": "Blocks cross-origin non-JSON writes.", "from": "REQ-006", "to": "GOAL-001" },
+    { "id": "EDGE-009", "relation": "satisfies", "origin": "declared", "rationale": "Anchors release chains to operator genesis.", "from": "REQ-007", "to": "GOAL-001" },
+    { "id": "EDGE-010", "relation": "satisfies", "origin": "declared", "rationale": "Guarantees immutable storage convergence.", "from": "REQ-008", "to": "GOAL-001" },
+    { "id": "EDGE-011", "relation": "satisfies", "origin": "declared", "rationale": "Keeps agent context bounded and lossless.", "from": "REQ-009", "to": "GOAL-001" },
+    { "id": "EDGE-012", "relation": "satisfies", "origin": "declared", "rationale": "Zero mutation surface for sandbox agents.", "from": "REQ-010", "to": "GOAL-001" }
+  ],
+  "bindings": [],
+  "context_assets": []
+}

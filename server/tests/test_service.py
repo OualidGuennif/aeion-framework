@@ -237,7 +237,8 @@ class Organization(Case):
         self.assertEqual(valid('Problem', self.get(f"/v1/releases/{'e' * 64}", 404))['code'], 'NOT_FOUND')
         # Any release of the store can be read as a snapshot here, by digest only.
         self.assertEqual(self.get(f'/v1/snapshots/{self.provider}/nodes/REQ-001')['requirement']['risk'], 'critical')
-        self.assertEqual(self.get('/v1/snapshots/current/nodes/REQ-001', 404)['code'], 'NOT_FOUND')
+        self.assertEqual(self.get(f'/v1/snapshots/{self.provider}/nodes/REQ-404', 404)['code'], 'NOT_FOUND')
+        self.assertEqual(valid('Problem', self.get('/v1/snapshots/current/nodes/REQ-001', 400))['code'], 'SNAPSHOT_REQUIRED')
 
     def test_compare_impact_and_statement(self):
         comparison = valid('Comparison', self.get(f'/v1/compare?baseline={self.first}&candidate={self.head}'))

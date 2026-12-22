@@ -134,13 +134,18 @@ class Service:
 
     # -- reading ---------------------------------------------------------------------------------------------
 
+    # @req REQ-001 REQ-002
     def resolve(self, name):
         """The digest a path names. `current` stands for the one snapshot of a sandbox service."""
         if not isinstance(name, str):
             raise QueryError('INVALID_PARAMETER', 'A release is named by its digest')
         if name == 'current':
             if self.only is None:
-                raise not_found('`current` names the snapshot of a service that serves exactly one; name a digest')
+                raise QueryError(
+                    'SNAPSHOT_REQUIRED',
+                    '`current` names the snapshot of a service that serves exactly one; name a release digest',
+                    400,
+                )
             return self.only
         if self.only is not None and name != self.only:
             raise not_found('This service serves one snapshot, and it is not that one')
@@ -151,6 +156,7 @@ class Service:
     def release(self, name):
         return self.store.releases[self.resolve(name)]
 
+    # @req REQ-003
     def checked_release(self, name):
         spec = self.release(name)
         problems = reference_errors(spec)
@@ -158,6 +164,7 @@ class Service:
             raise QueryError('INVALID_DOCUMENT', 'The release has invalid references: ' + ', '.join(problems), 422)
         return spec
 
+    # @req REQ-004
     def snapshot(self, name, code=True):
         """The snapshot a digest names. `code` is false for a query that reads the release alone: the code is not looked at."""
         key = self.resolve(name)

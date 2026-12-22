@@ -38,7 +38,7 @@ An annotation is a declared link, like a binding. It says where an author placed
 
 ### AX-V-003 — Immutable reads
 
-Every read is a GET on a release named by its canonical digest. An answer that is a function of the release alone cannot change, so it carries an ETag and may be cached without limit. A service that serves exactly one release also accepts `current` in place of the digest; that form is not cached, and the answer still names the digest.
+Every read is a GET on a release named by its canonical digest. An answer that is a function of the release alone cannot change, so it carries an ETag and may be cached without limit. A service that serves exactly one release also accepts `current` in place of the digest; that form is not cached, and the answer still names the digest. Requesting `current` from an organization service that serves multiple snapshots returns `SNAPSHOT_REQUIRED` (400) rather than `NOT_FOUND` (404), keeping ambiguous snapshot resolution distinct from an absent requirement ID.
 
 The digest covers the release, not the code beside it. When a service reads annotations and bindings from a repository, the index, a lookup, a trace and the gaps also depend on that code. Those answers carry an ETag and are revalidated on each use; they are never marked immutable. The context of a requirement reads the release only and stays immutable. A read sent with the ETag it holds gets 304 when the answer is unchanged. A write always gets its status and body, whatever ETag it sends.
 
