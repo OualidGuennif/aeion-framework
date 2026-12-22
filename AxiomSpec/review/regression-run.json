@@ -1,7 +1,7 @@
 {
   "format": "axiomspec-review-regression-run/0.2",
   "scope": "package_checker",
-  "edition": "1.1.10",
+  "edition": "1.1.11",
   "status": "pass",
   "exit_code": 0,
   "command": [
@@ -9,7 +9,7 @@
     "qa/run_checks.py",
     "--tests-only"
   ],
-  "evaluated_at": "2026-12-13T07:32:06.682283+00:00",
+  "evaluated_at": "2026-12-22T16:37:39.126382+00:00",
   "tests": {
     "test_ids": [
       "test_approvals_store_parts.ApprovalPolicy.test_any_number_of_approvers_is_a_valid_policy_when_keys_can_supply_it",
@@ -295,7 +295,7 @@
     },
     {
       "path": "api/openapi.json",
-      "sha256": "cc08c9de8a81d71e9cf8365029640e01fa74c6fc20614c5138f9f4f17150c4de"
+      "sha256": "9856f57e3b81a9477e4eca5b6934452ce64504324481baf56e4f0f654b595a68"
     },
     {
       "path": "axiom.py",
@@ -399,7 +399,7 @@
     },
     {
       "path": "qa/run_checks.py",
-      "sha256": "24319b6016aa51241f4d9ce317d2c1669ab12c939300b14eba86347c0592a42a"
+      "sha256": "d8da089b32a8d81506e1895fdcdb600710929faa0874456a0cc27b43a34854af"
     },
     {
       "path": "qa/spec_parts.py",
@@ -501,7 +501,7 @@
   },
   "raw_output": {
     "path": "review/regression-output.txt",
-    "sha256": "95f3f78d126e7698245d50e8ecaa01ab79a59f4c3f2a2b7b4a2c40197792f90b"
+    "sha256": "16adf8b64b7bda8f2bcad0b96556ab455bb80e83e07d3ba577f3b18b3e9bb757"
   },
   "limitations": [
     "Local untrusted producer. Hash consistency does not authenticate this receipt.",

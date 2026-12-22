@@ -1,6 +1,6 @@
 # Final global review
 
-Edition 1.1.10 · 12 December 2026. The change records from [1.1.3](#edition-113) to [1.1.10](#edition-1110) describe the latest corrections; [1.1.2](#edition-112) describes the file commands and [1.1.1](#edition-111) the Docker runtime. Earlier sections are historical. Their limits and measurements apply to those editions unless a later section explicitly updates them.
+Edition 1.1.11 · 22 December 2026. The change records from [1.1.3](#edition-113) to [1.1.11](#edition-1111) describe the latest corrections; [1.1.2](#edition-112) describes the file commands and [1.1.1](#edition-111) the Docker runtime. Earlier sections are historical. Their limits and measurements apply to those editions unless a later section explicitly updates them.
 
 ## Verdict
 
@@ -455,6 +455,13 @@ evidence of an unbounded distributed write architecture, multi-region storage co
 qualification, production identity controls or an enterprise capacity SLO. The full repository's service
 deployment guide defines the runtime settings and reproduction commands. This remains a reference
 implementation, reviewed and tested by its author rather than an independent assessor.
+
+## Edition 1.1.11
+
+22 December 2026. Distinct error code for ambiguous `current` snapshot resolution and repository dogfooding. The format stays `axiomspec/0.3`.
+
+- **Distinct `SNAPSHOT_REQUIRED` (400) for `current` in organization mode.** `Service.resolve('current')` previously returned `404 NOT_FOUND` when `mode='organization'` (`self.only is None`), colliding with the `404 NOT_FOUND` response for an unknown requirement ID inside a resolved snapshot. Clients such as editor doc-gates could misinterpret the error as an invalid `@req` annotation. Organization-mode services now answer `400 SNAPSHOT_REQUIRED` with an RFC 9457 Problem document while unknown IDs inside a resolved snapshot continue to return `404 NOT_FOUND`.
+- **Self-specification dogfooding (`PROJECT-010`).** Added `AGENTS.md` (with `CLAUDE.md -> AGENTS.md`), OKF `knowledge/` docs, and `spec/aeion-framework.spec.json` (`PROJECT-010`, validated by `AxiomSpec/axiom.py check`) with live `@req` annotations in `server/axiom_service/service.py`.
 
 ## Edition 1.1.10
 
