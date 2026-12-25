@@ -44,29 +44,39 @@ def body(changelog, part):
     return changelog[start + len(changelog[start:end].split("\n", 1)[0]):end].strip("\n")
 
 
+def complete_copy(path, data):
+    """data in a temporary file beside path, wholly on disk, with path's permissions."""
+    descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(name, path.stat().st_mode & 0o777)
+    except OSError:
+        os.unlink(name)
+        raise
+    return name
+
+
 def write_together(contents):
-    """Write every file or none: all are complete on disk before the first takes its name, and a failure puts back the old ones."""
-    ready, replaced = [], []
+    """Write every file or none. The new and the old contents are all on disk before the first file changes, so
+    going forward and going back are only renames: neither needs free space."""
+    copies, changed = [], []
     try:
         for path, text in contents.items():
-            descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
-            ready.append(Path(name))
-            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-                stream.write(text)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.chmod(name, path.stat().st_mode & 0o777)
-        for temporary, path in zip(ready, contents):
-            before = path.read_bytes()
-            os.replace(temporary, path)
-            replaced.append((path, before))
+            for data in (text.encode("utf-8"), path.read_bytes()):
+                copies.append(complete_copy(path, data))
+        for path, new, old in zip(contents, copies[::2], copies[1::2]):
+            os.replace(new, path)
+            changed.append((path, old))
     except OSError:
-        for path, before in replaced:
-            path.write_bytes(before)
+        for path, old in changed:
+            os.replace(old, path)
         raise
     finally:
-        for temporary in ready:
-            temporary.unlink(missing_ok=True)
+        for name in copies:
+            Path(name).unlink(missing_ok=True)
 
 
 def fail(message):

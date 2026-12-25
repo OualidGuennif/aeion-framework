@@ -88,14 +88,35 @@ class ReleaseToolTests(unittest.TestCase):
             loader.exec_module(tool)
         before = ('1.1.11\n', HEAD + '\n- Fix.\n')
         arguments = ['patch', '--root', str(self.root), '--date', '2026-12-26']
-        replace = os.replace
         full = OSError(28, 'No space left on device')
-        for name, failure in (('fsync', mock.Mock(side_effect=full)),
-                              ('replace', lambda a, b: replace(a, b) if Path(b).name == 'CHANGELOG.md' else (_ for _ in ()).throw(full))):
+        real_open, real_replace = tool.os.fdopen, os.replace
+
+        def refuse_version(source, target):
+            """VERSION cannot be replaced, and from then on nothing can be written: only renames still work."""
+            if Path(target).name == 'VERSION':
+                blocked.extend(mock.patch.object(owner, name, side_effect=full) for owner, name in
+                               ((tool.os, 'fdopen'), (Path, 'write_bytes'), (Path, 'write_text'), (Path, 'open')))
+                for patch in blocked:
+                    patch.start()
+                raise full
+            real_replace(source, target)
+
+        def run_out_after(count):
+            """The disk is full from the count-th temporary file on."""
+            calls = iter(range(count))
+            return lambda *args: real_open(*args) if next(calls, None) is not None else (os.close(args[0]), (_ for _ in ()).throw(full))[1]
+
+        for name, failure in [('replace', refuse_version), ('fsync', mock.Mock(side_effect=full)),
+                              *(('fdopen', run_out_after(count)) for count in range(4))]:
+            blocked = []
             self.write(*before)
             with mock.patch.object(tool.os, name, failure), mock.patch('sys.stderr'):
-                self.assertEqual(tool.main(arguments), 1)
-            self.assertEqual(self.state(), before)
+                try:
+                    self.assertEqual(tool.main(arguments), 1)
+                finally:
+                    for patch in blocked:
+                        patch.stop()
+            self.assertEqual(self.state(), before, name)
             self.assertEqual(sorted(path.name for path in self.root.iterdir()), ['AxiomSpec', 'CHANGELOG.md', 'VERSION'])
         with mock.patch('sys.stdout'):
             self.assertEqual(tool.main(arguments), 0)
