@@ -9,9 +9,11 @@ package (AGENTS.md, rule 2): the release names it and never changes it. The tag 
 come after the release pull request merges."""
 import argparse
 import datetime
+import os
 from pathlib import Path
 import re
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
@@ -29,11 +31,42 @@ def bump(version, part):
     return f"{major}.{minor}.{patch + 1}"
 
 
-def section(changelog, heading):
-    """The lines under one '## ' heading, up to the next one."""
-    start = changelog.index(heading) + len(heading)
-    following = changelog.find("\n## ", start)
-    return changelog[start:following if following != -1 else len(changelog)].strip("\n")
+def sections(changelog):
+    """[(heading line, start, end)] of each '## ' heading at the start of a line; a mention in a sentence is none."""
+    found = list(re.finditer(r"^## .*$", changelog, re.M))
+    ends = [match.start() for match in found[1:]] + [len(changelog)]
+    return [(match.group().rstrip(), match.start(), end) for match, end in zip(found, ends)]
+
+
+def body(changelog, part):
+    """The lines under one heading, up to the next one."""
+    heading, start, end = part
+    return changelog[start + len(changelog[start:end].split("\n", 1)[0]):end].strip("\n")
+
+
+def write_together(contents):
+    """Write every file or none: all are complete on disk before the first takes its name, and a failure puts back the old ones."""
+    ready, replaced = [], []
+    try:
+        for path, text in contents.items():
+            descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+            ready.append(Path(name))
+            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+                stream.write(text)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.chmod(name, path.stat().st_mode & 0o777)
+        for temporary, path in zip(ready, contents):
+            before = path.read_bytes()
+            os.replace(temporary, path)
+            replaced.append((path, before))
+    except OSError:
+        for path, before in replaced:
+            path.write_bytes(before)
+        raise
+    finally:
+        for temporary in ready:
+            temporary.unlink(missing_ok=True)
 
 
 def fail(message):
@@ -53,13 +86,14 @@ def main(argv):
     if not version_file.is_file() or not changelog_file.is_file():
         return fail("VERSION and CHANGELOG.md must both exist at the repository root")
     changelog = changelog_file.read_text(encoding="utf-8")
+    parts = sections(changelog)
 
     # Release notes of a version already cut.
     if args.notes:
-        heading = next((line for line in changelog.splitlines() if line.startswith(f"## [{args.notes}]")), None)
-        if heading is None:
+        part = next((part for part in parts if part[0].startswith(f"## [{args.notes}]")), None)
+        if part is None:
             return fail(f"CHANGELOG.md has no section for {args.notes}")
-        print(section(changelog, heading))
+        print(body(changelog, part))
         return 0
     if not args.part:
         parser.error("name the part to bump (major, minor, patch) or pass --notes VERSION")
@@ -69,9 +103,12 @@ def main(argv):
     if not SEMVER.fullmatch(current):
         return fail(f"VERSION holds '{current}', not MAJOR.MINOR.PATCH")
     version = bump(current, args.part)
-    if any(line.startswith(f"## [{version}]") for line in changelog.splitlines()):
+    if any(heading.startswith(f"## [{version}]") for heading, _, _ in parts):
         return fail(f"CHANGELOG.md already has a section for {version}")
-    if UNRELEASED not in changelog or not section(changelog, UNRELEASED).strip():
+    unreleased = [part for part in parts if part[0] == UNRELEASED]
+    if len(unreleased) > 1:
+        return fail(f"CHANGELOG.md has {len(unreleased)} {UNRELEASED} headings; keep one")
+    if not unreleased or not body(changelog, unreleased[0]).strip():
         return fail(f"CHANGELOG.md has no lines under {UNRELEASED}; add what changed first")
     edition_file = root / EDITION_FILE
     edition = EDITION.search(edition_file.read_text(encoding="utf-8")) if edition_file.is_file() else None
@@ -79,13 +116,14 @@ def main(argv):
         return fail(f"{EDITION_FILE} does not state the package EDITION")
 
     # Unreleased stays as an empty heading; its lines move under the new version, older ones follow.
-    notes = f"- Package: AxiomSpec edition {edition.group(1)}.\n{section(changelog, UNRELEASED).lstrip()}"
-    start = changelog.index(UNRELEASED)
-    older = changelog.find("\n## ", start + len(UNRELEASED))
-    rest = changelog[older:].lstrip("\n") if older != -1 else ""
+    _, start, end = unreleased[0]
+    notes = f"- Package: AxiomSpec edition {edition.group(1)}.\n{body(changelog, unreleased[0]).lstrip()}"
+    rest = changelog[end:]
     dated = f"{UNRELEASED}\n\n## [{version}] - {args.date}\n\n{notes}\n" + (f"\n{rest}" if rest else "")
-    changelog_file.write_text(changelog[:start] + dated, encoding="utf-8")
-    version_file.write_text(version + "\n", encoding="utf-8")
+    try:
+        write_together({changelog_file: changelog[:start] + dated, version_file: version + "\n"})
+    except OSError as error:
+        return fail(f"nothing was released, the files could not be written: {error.strerror}")
 
     # The release pull request body.
     print(f"Release v{version}\n\n{notes}")

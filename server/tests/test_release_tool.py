@@ -1,11 +1,15 @@
 """The release tool on disposable folders, and this repository's own VERSION and CHANGELOG.md.
 
 It lives with the service tests because CI runs this folder; it needs no dependency and no git."""
+import importlib.machinery
+import importlib.util
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 TOOL = REPO / 'tools/release/release'
@@ -63,6 +67,39 @@ class ReleaseToolTests(unittest.TestCase):
         self.assertIn('does not state the package EDITION', self.release('patch').stderr)
         self.assertEqual(self.state(), ('1.2.0\n', HEAD + '- Fix.\n'))
         self.assertEqual(self.release('--notes', '9.9.9').returncode, 1)
+
+    def test_a_mention_of_the_heading_in_the_introduction_is_not_the_heading(self):
+        intro = '# Changelog\n\nEach change adds a line under `## [Unreleased]`, then ## [9.9.9] and\n### [Unreleased] stay text.\n\n'
+        self.write('1.1.11\n', intro + '## [Unreleased]\n\n- Fix.\n\n## [1.1.11] - 2026-12-25\n\n- Old.\n')
+        self.assertEqual(self.release('patch').returncode, 0)
+        self.assertEqual(self.state(), ('1.1.12\n', intro + '## [Unreleased]\n\n## [1.1.12] - 2026-12-26\n\n'
+                                        '- Package: AxiomSpec edition 1.1.11.\n- Fix.\n\n## [1.1.11] - 2026-12-25\n\n- Old.\n'))
+        # Only the mention: there is no section to release.
+        self.write('1.1.11\n', intro + '## [1.1.11] - 2026-12-25\n\n- Old.\n')
+        self.assertIn('no lines under', self.release('patch').stderr)
+        self.write('1.1.11\n', HEAD + '- A.\n\n## [Unreleased]\n\n- B.\n')
+        self.assertIn('2 ## [Unreleased] headings', self.release('patch').stderr)
+        self.assertEqual((self.root / 'VERSION').read_text(), '1.1.11\n')
+
+    def test_a_failed_write_leaves_both_files_and_the_release_can_run_again(self):
+        loader = importlib.machinery.SourceFileLoader('release_tool', str(TOOL))
+        tool = importlib.util.module_from_spec(importlib.util.spec_from_loader('release_tool', loader))
+        with mock.patch.object(sys, 'dont_write_bytecode', True):
+            loader.exec_module(tool)
+        before = ('1.1.11\n', HEAD + '\n- Fix.\n')
+        arguments = ['patch', '--root', str(self.root), '--date', '2026-12-26']
+        replace = os.replace
+        full = OSError(28, 'No space left on device')
+        for name, failure in (('fsync', mock.Mock(side_effect=full)),
+                              ('replace', lambda a, b: replace(a, b) if Path(b).name == 'CHANGELOG.md' else (_ for _ in ()).throw(full))):
+            self.write(*before)
+            with mock.patch.object(tool.os, name, failure), mock.patch('sys.stderr'):
+                self.assertEqual(tool.main(arguments), 1)
+            self.assertEqual(self.state(), before)
+            self.assertEqual(sorted(path.name for path in self.root.iterdir()), ['AxiomSpec', 'CHANGELOG.md', 'VERSION'])
+        with mock.patch('sys.stdout'):
+            self.assertEqual(tool.main(arguments), 0)
+        self.assertEqual(self.state()[0], '1.1.12\n')
 
     def test_this_repository_can_publish_its_current_version(self):
         version = (REPO / 'VERSION').read_text().strip()
