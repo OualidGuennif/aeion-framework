@@ -1,8 +1,10 @@
 """The release tool on disposable folders, and this repository's own VERSION and CHANGELOG.md.
 
 It lives with the service tests because CI runs this folder; it needs no dependency and no git."""
+import contextlib
 import importlib.machinery
 import importlib.util
+import io
 import os
 from pathlib import Path
 import subprocess
@@ -55,7 +57,10 @@ class ReleaseToolTests(unittest.TestCase):
     def test_refusals_change_nothing(self):
         cases = [('1.2.0\n', HEAD + '\n## [1.2.0] - 2026-10-01\n\n- Old.\n', 'no lines under'),
                  ('v1.2\n', HEAD + '- Fix.\n', 'not MAJOR.MINOR.PATCH'),
-                 ('1.2.0\n', HEAD + '- Fix.\n\n## [1.2.1] - 2026-10-01\n\n- Cut.\n', 'already has a section for 1.2.1')]
+                 # Another release was started and must be finished first.
+                 ('1.2.0\n', HEAD + '- Fix.\n\n## [1.3.0] - 2026-10-01\n\n- Cut.\n', 'the release of 1.3.0 is started'),
+                 ('1.2.0\n', HEAD + '- Fix.\n\n## [1.2.0] - 2026-10-02\n\n- B.\n\n## [1.2.1] - 2026-10-01\n\n- A.\n',
+                  'already has a section for 1.2.1')]
         for version, changelog, message in cases:
             self.write(version, changelog)
             result = self.release('patch')
@@ -81,46 +86,56 @@ class ReleaseToolTests(unittest.TestCase):
         self.assertIn('2 ## [Unreleased] headings', self.release('patch').stderr)
         self.assertEqual((self.root / 'VERSION').read_text(), '1.1.11\n')
 
-    def test_a_failed_write_leaves_both_files_and_the_release_can_run_again(self):
+    def test_a_release_stopped_anywhere_is_finished_by_the_same_command(self):
         loader = importlib.machinery.SourceFileLoader('release_tool', str(TOOL))
         tool = importlib.util.module_from_spec(importlib.util.spec_from_loader('release_tool', loader))
         with mock.patch.object(sys, 'dont_write_bytecode', True):
             loader.exec_module(tool)
-        before = ('1.1.11\n', HEAD + '\n- Fix.\n')
-        arguments = ['patch', '--root', str(self.root), '--date', '2026-12-26']
-        full = OSError(28, 'No space left on device')
-        real_open, real_replace = tool.os.fdopen, os.replace
+        before = ('1.1.11\n', HEAD + '\n- Fix.\n\n## [1.1.11] - 2026-12-25\n\n- Old.\n')
 
-        def refuse_version(source, target):
-            """VERSION cannot be replaced, and from then on nothing can be written: only renames still work."""
-            if Path(target).name == 'VERSION':
-                blocked.extend(mock.patch.object(owner, name, side_effect=full) for owner, name in
-                               ((tool.os, 'fdopen'), (Path, 'write_bytes'), (Path, 'write_text'), (Path, 'open')))
-                for patch in blocked:
-                    patch.start()
-                raise full
-            real_replace(source, target)
+        def run(broken=lambda call: False):
+            """One run in which the numbered file operations that match fail. Returns code, output and their number."""
+            calls = []
 
-        def run_out_after(count):
-            """The disk is full from the count-th temporary file on."""
-            calls = iter(range(count))
-            return lambda *args: real_open(*args) if next(calls, None) is not None else (os.close(args[0]), (_ for _ in ()).throw(full))[1]
+            def guarded(operation, real):
+                def call(*args, **kwargs):
+                    calls.append(operation)
+                    if broken(len(calls)):
+                        if operation == 'fdopen':
+                            os.close(args[0])
+                        raise OSError(28, 'No space left on device')
+                    return real(*args, **kwargs)
+                return call
+            output, errors = io.StringIO(), io.StringIO()
+            with contextlib.ExitStack() as stack:
+                stack.enter_context(mock.patch.object(tool.tempfile, 'mkstemp', guarded('mkstemp', tempfile.mkstemp)))
+                for name in ('fdopen', 'fsync', 'chmod', 'replace', 'unlink'):
+                    stack.enter_context(mock.patch.object(tool.os, name, guarded(name, getattr(os, name))))
+                stack.enter_context(contextlib.redirect_stdout(output))
+                stack.enter_context(contextlib.redirect_stderr(errors))
+                code = tool.main(['patch', '--root', str(self.root), '--date', '2026-12-26'])
+            return code, output.getvalue(), len(calls)
 
-        for name, failure in [('replace', refuse_version), ('fsync', mock.Mock(side_effect=full)),
-                              *(('fdopen', run_out_after(count)) for count in range(4))]:
-            blocked = []
-            self.write(*before)
-            with mock.patch.object(tool.os, name, failure), mock.patch('sys.stderr'):
-                try:
-                    self.assertEqual(tool.main(arguments), 1)
-                finally:
-                    for patch in blocked:
-                        patch.stop()
-            self.assertEqual(self.state(), before, name)
-            self.assertEqual(sorted(path.name for path in self.root.iterdir()), ['AxiomSpec', 'CHANGELOG.md', 'VERSION'])
-        with mock.patch('sys.stdout'):
-            self.assertEqual(tool.main(arguments), 0)
-        self.assertEqual(self.state()[0], '1.1.12\n')
+        self.write(*before)
+        code, message, operations = run()
+        after = self.state()
+        self.assertEqual((code, after[0], operations), (0, '1.1.12\n', 10))
+        half = (before[0], after[1])
+        seen = set()
+        for first in range(1, operations + 1):
+            # The operation fails once, or it and all that follow fail, the clean-up included.
+            for broken in (lambda call: call == first, lambda call: call >= first):
+                self.write(*before)
+                self.assertEqual(run(broken)[0], 1)
+                self.assertIn(self.state(), (before, half))
+                seen.add(self.state())
+                self.assertEqual(run()[:2], (0, message))
+                self.assertEqual(self.state(), after)
+        self.assertEqual(seen, {before, half})
+        # A line added in between waits for the next release.
+        self.write(before[0], after[1].replace(HEAD, HEAD + '\n- Later.\n'))
+        self.assertEqual(run()[:2], (0, message))
+        self.assertIn('## [Unreleased]\n\n- Later.\n', self.state()[1])
 
     def test_this_repository_can_publish_its_current_version(self):
         version = (REPO / 'VERSION').read_text().strip()

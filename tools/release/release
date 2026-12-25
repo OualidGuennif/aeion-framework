@@ -4,10 +4,12 @@
     tools/release/release minor            bump VERSION, date the Unreleased lines, print the release PR body
     tools/release/release --notes 1.1.11   print one version's section (the GitHub release notes)
 
-It writes VERSION and CHANGELOG.md only. The AxiomSpec edition belongs to the change that modifies the
+It writes CHANGELOG.md, then VERSION, each in one step. Interrupted between the two, the same command
+finishes the release: there is nothing to undo. The AxiomSpec edition belongs to the change that modifies the
 package (AGENTS.md, rule 2): the release names it and never changes it. The tag and the GitHub release
 come after the release pull request merges."""
 import argparse
+import contextlib
 import datetime
 import os
 from pathlib import Path
@@ -44,44 +46,40 @@ def body(changelog, part):
     return changelog[start + len(changelog[start:end].split("\n", 1)[0]):end].strip("\n")
 
 
-def complete_copy(path, data):
-    """data in a temporary file beside path, wholly on disk, with path's permissions."""
+def replace_whole(path, text):
+    """Replace a file in one step: at any moment it holds all of its old content or all of the new one."""
     descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
-        with os.fdopen(descriptor, "wb") as stream:
-            stream.write(data)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())
         os.chmod(name, path.stat().st_mode & 0o777)
+        os.replace(name, path)
     except OSError:
-        os.unlink(name)
+        with contextlib.suppress(OSError):  # a leftover temporary file is harmless
+            os.unlink(name)
         raise
-    return name
 
 
-def write_together(contents):
-    """Write every file or none. The new and the old contents are all on disk before the first file changes, so
-    going forward and going back are only renames: neither needs free space."""
-    copies, changed = [], []
-    try:
-        for path, text in contents.items():
-            for data in (text.encode("utf-8"), path.read_bytes()):
-                copies.append(complete_copy(path, data))
-        for path, new, old in zip(contents, copies[::2], copies[1::2]):
-            os.replace(new, path)
-            changed.append((path, old))
-    except OSError:
-        for path, old in changed:
-            os.replace(old, path)
-        raise
-    finally:
-        for name in copies:
-            Path(name).unlink(missing_ok=True)
+def number(version):
+    return tuple(int(n) for n in version.split("."))
 
 
 def fail(message):
     print(f"FAIL {message}", file=sys.stderr)
     return 1
+
+
+def finish(version_file, version, notes):
+    """The last step of a release, and the only one left when an earlier run stopped before it."""
+    try:
+        replace_whole(version_file, version + "\n")
+    except OSError as error:
+        return fail(f"CHANGELOG.md is ready but VERSION could not be written: {error.strerror}; run the same command again to finish")
+    # The release pull request body.
+    print(f"Release v{version}\n\n{notes}")
+    return 0
 
 
 def main(argv):
@@ -113,7 +111,14 @@ def main(argv):
     if not SEMVER.fullmatch(current):
         return fail(f"VERSION holds '{current}', not MAJOR.MINOR.PATCH")
     version = bump(current, args.part)
-    if any(heading.startswith(f"## [{version}]") for heading, _, _ in parts):
+    cut = [(match.group(1), part) for part in parts if (match := re.match(r"## \[(\d+\.\d+\.\d+)\]", part[0]))]
+    if cut and number(cut[0][0]) > number(current):
+        # A release stopped after CHANGELOG.md: its section is complete, only VERSION is missing.
+        started, part = cut[0]
+        if started != version:
+            return fail(f"the release of {started} is started in CHANGELOG.md and VERSION is still {current}; finish it before {version}")
+        return finish(version_file, version, body(changelog, part))
+    if any(name == version for name, _ in cut):
         return fail(f"CHANGELOG.md already has a section for {version}")
     unreleased = [part for part in parts if part[0] == UNRELEASED]
     if len(unreleased) > 1:
@@ -131,13 +136,10 @@ def main(argv):
     rest = changelog[end:]
     dated = f"{UNRELEASED}\n\n## [{version}] - {args.date}\n\n{notes}\n" + (f"\n{rest}" if rest else "")
     try:
-        write_together({changelog_file: changelog[:start] + dated, version_file: version + "\n"})
+        replace_whole(changelog_file, changelog[:start] + dated)
     except OSError as error:
-        return fail(f"nothing was released, the files could not be written: {error.strerror}")
-
-    # The release pull request body.
-    print(f"Release v{version}\n\n{notes}")
-    return 0
+        return fail(f"nothing changed, CHANGELOG.md could not be written: {error.strerror}")
+    return finish(version_file, version, notes)
 
 
 if __name__ == "__main__":
