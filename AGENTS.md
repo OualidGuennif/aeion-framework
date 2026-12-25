@@ -15,6 +15,8 @@ This repository holds **AxiomSpec 0.3** (`AxiomSpec/`, self-contained package) a
    - `python3 -m unittest discover -s server/tests`
    - `python3 AxiomSpec/axiom.py check spec/aeion-framework.spec.json`
 2. **Keep `EDITION` synchronized** across `AxiomSpec/qa/run_checks.py`, `AxiomSpec/api/openapi.json`, `AxiomSpec/README.md`, `AxiomSpec/REVIEW.md`, `README.md`, `Dockerfile`, `compose.yaml`, `server/DEPLOYMENT.md`, and `tools/check_container.py`.
+   The edition numbers the package and changes in the PR that modifies it. `VERSION` numbers the repository's releases: never edit it by hand, the release train does with `tools/release/release`.
 3. **Never add unpinned dependencies:** `server/constraints.txt` enforces `--require-hashes --only-binary=:all:` in `Dockerfile`.
 4. **Never strip `@req` annotations** without checking the authoritative snapshot; in organization mode, pin a release digest (`AEION_FRAMEWORK_SNAPSHOT`).
 5. **Fail closed:** unknown never counts as pass; never silently downgrade errors or skip unreadable files.
+6. **Each change adds its line under `## [Unreleased]` in `CHANGELOG.md`.** Conventional Commit titles choose the bump: `feat` is minor, a breaking change (`!`) is major, the rest is patch.

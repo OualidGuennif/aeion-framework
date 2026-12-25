@@ -1,0 +1,32 @@
+# Changelog
+
+Every notable change, newest first ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+[SemVer](https://semver.org/)). Each change adds its line under Unreleased; `tools/release/release`
+dates them at release time.
+
+`VERSION` numbers the releases of this repository. The AxiomSpec package keeps its own number, its
+edition, which changes only when the package does: each release names the edition it carries, and
+[AxiomSpec/REVIEW.md](AxiomSpec/REVIEW.md) records every edition in detail.
+
+## [Unreleased]
+
+## [1.1.11] - 2026-12-25
+
+- Package: AxiomSpec edition 1.1.11. It also carries edition 1.1.10, which was never released on its own.
+- Changed: in organization mode the service answers `400 SNAPSHOT_REQUIRED`, no longer `404 NOT_FOUND`, to a request
+  on `/v1/snapshots/current/...`, so a client can tell it from an unknown requirement (#7).
+- Added: an operator can pin the trusted genesis of each project with `--trusted-genesis PROJECT=DIGEST` (AEI-5, #4).
+- Security: every REST route but the health probes checks the `Host` header, and a write must declare
+  `application/json`. A deployment that reaches REST under another name must list it with `--allowed-host` (AEI-5, #4).
+- Security: Docker and CI installs verify each Python package against its sha256 (AEI-50, #5); GitHub Actions are
+  pinned to full commit SHAs (#3), and dependency updates wait 14 days (#1).
+- Added: the reference service has its own specification, `spec/aeion-framework.spec.json` (`PROJECT-010`), pinned by
+  `axiom.lock.json` (#7, #8).
+- Changed: httpx, fastapi, pydantic and uvicorn updated (AEI-83, #9).
+- Added: `VERSION`, this changelog and `tools/release/release`, so that the release train releases this repository.
+
+## [1.1.9] - 2026-11-12
+
+- Package: AxiomSpec edition 1.1.9. This release and the earlier ones are described in
+  [AxiomSpec/REVIEW.md](AxiomSpec/REVIEW.md) and on the
+  [releases page](https://github.com/OualidGuennif/aeion-framework/releases).
