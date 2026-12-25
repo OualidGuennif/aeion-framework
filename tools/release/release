@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Cut a SemVer release of this repository from CHANGELOG.md's Unreleased section; works with or without git.
+
+    tools/release/release minor            bump VERSION, date the Unreleased lines, print the release PR body
+    tools/release/release --notes 1.1.11   print one version's section (the GitHub release notes)
+
+It writes VERSION and CHANGELOG.md only. The AxiomSpec edition belongs to the change that modifies the
+package (AGENTS.md, rule 2): the release names it and never changes it. The tag and the GitHub release
+come after the release pull request merges."""
+import argparse
+import datetime
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+UNRELEASED = "## [Unreleased]"
+EDITION_FILE = "AxiomSpec/qa/run_checks.py"
+EDITION = re.compile(r"^EDITION = '(\d+\.\d+\.\d+)'$", re.M)
+
+
+def bump(version, part):
+    major, minor, patch = (int(n) for n in SEMVER.fullmatch(version).groups())
+    if part == "major":
+        return f"{major + 1}.0.0"
+    if part == "minor":
+        return f"{major}.{minor + 1}.0"
+    return f"{major}.{minor}.{patch + 1}"
+
+
+def section(changelog, heading):
+    """The lines under one '## ' heading, up to the next one."""
+    start = changelog.index(heading) + len(heading)
+    following = changelog.find("\n## ", start)
+    return changelog[start:following if following != -1 else len(changelog)].strip("\n")
+
+
+def fail(message):
+    print(f"FAIL {message}", file=sys.stderr)
+    return 1
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("part", nargs="?", choices=["major", "minor", "patch"])
+    parser.add_argument("--notes", metavar="VERSION")
+    parser.add_argument("--date", default=datetime.date.today().isoformat())
+    parser.add_argument("--root", help="repository root (tests)")
+    args = parser.parse_args(argv)
+    root = Path(args.root).resolve() if args.root else ROOT
+    version_file, changelog_file = root / "VERSION", root / "CHANGELOG.md"
+    if not version_file.is_file() or not changelog_file.is_file():
+        return fail("VERSION and CHANGELOG.md must both exist at the repository root")
+    changelog = changelog_file.read_text(encoding="utf-8")
+
+    # Release notes of a version already cut.
+    if args.notes:
+        heading = next((line for line in changelog.splitlines() if line.startswith(f"## [{args.notes}]")), None)
+        if heading is None:
+            return fail(f"CHANGELOG.md has no section for {args.notes}")
+        print(section(changelog, heading))
+        return 0
+    if not args.part:
+        parser.error("name the part to bump (major, minor, patch) or pass --notes VERSION")
+
+    # Every check comes before the first write: a refused release changes nothing.
+    current = version_file.read_text(encoding="utf-8").strip()
+    if not SEMVER.fullmatch(current):
+        return fail(f"VERSION holds '{current}', not MAJOR.MINOR.PATCH")
+    version = bump(current, args.part)
+    if any(line.startswith(f"## [{version}]") for line in changelog.splitlines()):
+        return fail(f"CHANGELOG.md already has a section for {version}")
+    if UNRELEASED not in changelog or not section(changelog, UNRELEASED).strip():
+        return fail(f"CHANGELOG.md has no lines under {UNRELEASED}; add what changed first")
+    edition_file = root / EDITION_FILE
+    edition = EDITION.search(edition_file.read_text(encoding="utf-8")) if edition_file.is_file() else None
+    if edition is None:
+        return fail(f"{EDITION_FILE} does not state the package EDITION")
+
+    # Unreleased stays as an empty heading; its lines move under the new version, older ones follow.
+    notes = f"- Package: AxiomSpec edition {edition.group(1)}.\n{section(changelog, UNRELEASED).lstrip()}"
+    start = changelog.index(UNRELEASED)
+    older = changelog.find("\n## ", start + len(UNRELEASED))
+    rest = changelog[older:].lstrip("\n") if older != -1 else ""
+    dated = f"{UNRELEASED}\n\n## [{version}] - {args.date}\n\n{notes}\n" + (f"\n{rest}" if rest else "")
+    changelog_file.write_text(changelog[:start] + dated, encoding="utf-8")
+    version_file.write_text(version + "\n", encoding="utf-8")
+
+    # The release pull request body.
+    print(f"Release v{version}\n\n{notes}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
