@@ -59,12 +59,27 @@ class Diagrams(unittest.TestCase):
         self.assertEqual([c for c in links.of('Component') if f'<b>{c}</b>' in text and not
                           {b for a, r, b in links.edges if (a, r) == (c, 'implements')} & own], [])
 
+    def test_a_goal_that_nothing_satisfies_is_drawn_alone(self):
+        def alone(spec):
+            spec['nodes'].append(copy.deepcopy(next(n for n in spec['nodes'] if n['kind'] == 'Goal')) | {'id': 'GOAL-900'})
+        text = diagrams.diagram(self.edited(alone), 'map', 'GOAL-900')
+        self.assertIn('GOAL_900[', text)
+        self.assertNotIn('-->', text)
+
+    def test_only_active_tests_are_counted(self):
+        def drafts(spec):
+            for node in spec['nodes']:
+                if node['kind'] == 'TestCase':
+                    node['status'] = 'draft'
+        self.assertRegex(diagrams.diagram(self.spec, 'map', 'REQ-001'), r'REQ_001\[.*[1-9] tests')
+        self.assertRegex(diagrams.diagram(self.edited(drafts), 'map', 'REQ-001'), r'REQ_001\[.*<i>0 tests')
+
     def test_a_retired_node_is_never_drawn(self):
         def retire(spec):
             next(n for n in spec['nodes'] if n['id'] == 'REQ-002')['status'] = 'retired'
         spec = self.edited(retire)
         self.assertNotIn('REQ-002', diagrams.diagram(spec, 'map'))
-        with self.assertRaisesRegex(ValueError, 'REQ-002 is not an active node'):
+        with self.assertRaisesRegex(ValueError, 'REQ-002 is not a node of this specification'):
             diagrams.diagram(spec, 'requirement', 'REQ-002')
 
     def test_text_from_the_file_cannot_leave_its_label(self):

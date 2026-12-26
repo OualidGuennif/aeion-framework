@@ -2,7 +2,7 @@
 """Mermaid diagrams of one specification: text a reader's platform draws. Pure functions of the file, no model and no
 network; the same specification gives the same text. A diagram is a view and shows declared links only.
 
-    map          goals, the requirements that satisfy them, the components that implement those, and how many tests each has
+    map          goals, the requirements that satisfy them, the components that implement those, and how many active tests each has
     requirement  one object and everything linked to it, by relation
     states       the state models, with the event and the guard of each transition
     data         the declared environments as classes
@@ -28,7 +28,7 @@ def name(object_id):
 
 
 class Links:
-    """The active nodes of a specification and the declared edges between them."""
+    """The nodes of a specification that are not retired, drafts included, and the declared edges between them."""
 
     def __init__(self, spec):
         self.nodes = {n['id']: n for n in spec['nodes'] if n['status'] != 'retired'}
@@ -58,13 +58,14 @@ def overview(spec, only=None):
     links = Links(spec)
     kept = {(a, r, b) for a, r, b in links.edges if (r, links.nodes[b]['kind']) in (('satisfies', 'Goal'), ('implements', 'Requirement'))}
     chosen = {i for i in links.of('Requirement') if only in (None, i) or {(i, 'satisfies', only), (only, 'implements', i)} & kept}
-    if only and not chosen:
-        raise ValueError(f'{only} is not a goal, a requirement or a component that a requirement is linked to')
+    ends = {*links.of('Goal'), *links.of('Component')}
+    if only and only not in chosen | ends:
+        raise ValueError(f'{only} is not a goal, a requirement or a component of this specification')
     kept = sorted(e for e in kept if (e[0] if e[1] == 'satisfies' else e[2]) in chosen)
-    shown = sorted(chosen | {end for a, _, b in kept for end in (a, b)} | (set() if only else {*links.of('Goal'), *links.of('Component')}))
+    shown = sorted(chosen | {end for a, _, b in kept for end in (a, b)} | ({only} if only else ends))
     lines = []
     for object_id in shown:
-        tests = sum(1 for a, r, b in links.edges if r == 'verifies' and b == object_id)
+        tests = sum(1 for a, r, b in links.edges if r == 'verifies' and b == object_id and links.nodes[a]['status'] == 'active')
         lines.append(links.box(object_id, f"<br/><i>{tests} test{'' if tests == 1 else 's'}</i>" if object_id in chosen else ''))
     lines += [f"  {name(a)} --> {name(b)}" for a, _, b in kept]
     return flowchart('RL', lines, {links.style(i) for i in shown})
@@ -73,7 +74,7 @@ def overview(spec, only=None):
 def requirement(spec, only):
     links = Links(spec)
     if only not in links.nodes:
-        raise ValueError(f'{only or "--id"} is not an active node of this specification' if only else 'this view needs --id')
+        raise ValueError(f'{only or "--id"} is not a node of this specification, or it is retired' if only else 'this view needs --id')
     around, groups = [e for e in links.edges if only in (e[0], e[2])], {}
     for a, relation, b in around:
         other = b if a == only else a

@@ -127,8 +127,8 @@ python3 axiom.py verify-store examples --json
 
 | `--view` | Shows | `--id` |
 |---|---|---|
-| `map` (default) | Goals, the requirements that satisfy them, the components that implement those, and the number of tests of each requirement | Optional: one goal, component or requirement |
-| `requirement` | One object and everything linked to it. Works for any object | Required |
+| `map` (default) | Goals, the requirements that satisfy them, the components that implement those, and the number of active tests of each requirement | Optional: one goal, component or requirement |
+| `requirement` | One node and everything linked to it: a requirement, a goal, a term, a test… | Required |
 | `states` | The state machines, with the event and the guard of each transition | Optional: one state model |
 | `data` | The declared environments as classes | Optional: one environment |
 
@@ -138,7 +138,7 @@ There is no sequence diagram: a scenario does not declare who sends what to whom
 
 `verify-store` takes files or directories and checks release chains, signatures, approval policies and pinned imports. It prints a summary, with what is missing for each incomplete release, and `--json` gives the full report. `--trusted-genesis PROJECT=DIGEST`, once per project, pins the genesis digest your organization trusts; without a pin, a project that holds two geneses fails. It exits with 0 on pass, 2 on fail, 3 when something is missing (an ancestor or a provider, for instance, or any release at all) and 4 when a path cannot be read. A pass says nothing about product readiness or about who holds a key.
 
-Every command but `verify-store` accepts a specification or a parts manifest. All of them work from any directory and write to stdout; `markdown`, `diagram`, `compare` and `verify-store` also write to a new file with `--output`. They never overwrite a file and never write into the store. When `compare` or `verify-store` fails to process its input in JSON mode, the error has the format `axiomspec-cli-error/0.1`.
+Every command but `verify-store` accepts a specification or a parts manifest. All of them work from any directory and write to stdout; `markdown`, `diagram` and `compare` also write to a new file with `--output`. They never overwrite a file and never write into the store. When `compare` or `verify-store` fails to process its input in JSON mode, the error has the format `axiomspec-cli-error/0.1`.
 
 Install the [QA dependencies](qa/requirements-qa.txt), then replay the package checks with `python3 qa/run_checks.py`. The standalone scripts `qa/release_diff.py` and `qa/release_store.py` remain available. Check individual approvals with `python3 qa/approvals.py verify <spec.json> <approvals.json> [<baseline.json>]`. The [assurance matrix](review/ASSURANCE_MATRIX.md) separates declared contracts, package checks that exist, and product capabilities that do not.
 

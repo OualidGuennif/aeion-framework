@@ -9,7 +9,7 @@
     "qa/run_checks.py",
     "--tests-only"
   ],
-  "evaluated_at": "2026-12-26T15:38:40.303501+00:00",
+  "evaluated_at": "2026-12-26T16:14:48.585954+00:00",
   "tests": {
     "test_ids": [
       "test_approvals_store_parts.ApprovalPolicy.test_any_number_of_approvers_is_a_valid_policy_when_keys_can_supply_it",
@@ -55,9 +55,11 @@
       "test_approvals_store_parts.ReleaseStore.test_the_example_directory_is_a_complete_store",
       "test_approvals_store_parts.ReleaseStore.test_two_replicas_merge_by_union",
       "test_diagrams.Diagrams.test_a_component_or_a_goal_narrows_the_map",
+      "test_diagrams.Diagrams.test_a_goal_that_nothing_satisfies_is_drawn_alone",
       "test_diagrams.Diagrams.test_a_retired_node_is_never_drawn",
       "test_diagrams.Diagrams.test_a_view_that_has_nothing_to_draw_says_why",
       "test_diagrams.Diagrams.test_more_than_six_of_one_kind_are_counted_and_not_drawn",
+      "test_diagrams.Diagrams.test_only_active_tests_are_counted",
       "test_diagrams.Diagrams.test_text_from_the_file_cannot_leave_its_label",
       "test_diagrams.Diagrams.test_the_command_checks_the_file_first_and_never_overwrites",
       "test_diagrams.Diagrams.test_the_map_shows_each_active_goal_requirement_and_component_once",
@@ -296,7 +298,7 @@
       "test_transition_scenarios.TransitionObservations.test_every_transition_scenario_states_both_assertions",
       "test_transition_scenarios.TransitionObservations.test_one_changed_field_is_a_change"
     ],
-    "tests_run": 283,
+    "tests_run": 285,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
@@ -382,7 +384,7 @@
     },
     {
       "path": "qa/diagrams.py",
-      "sha256": "7ec9392323f6392a25db4b2ea6c6345ccdd8a54f83857f45381060996439efab"
+      "sha256": "89784e875ad99ac77eb2787529e85a6febf607a36dc68d1ff258b0c994c3cd1f"
     },
     {
       "path": "qa/fictional_keys.py",
@@ -430,7 +432,7 @@
     },
     {
       "path": "qa/test_diagrams.py",
-      "sha256": "99c23f5cef26bce294fc3012dfcc17e25ed1eae9b9879578a56690a07dc06db4"
+      "sha256": "73b1d2f0432718db4ae241c2c98bc64860756fd01cd30ead83e8e00abaae16ec"
     },
     {
       "path": "qa/test_fifth_review.py",
@@ -524,7 +526,7 @@
   },
   "raw_output": {
     "path": "review/regression-output.txt",
-    "sha256": "1cbb38681f28f6c602cb74d1a71a5702a1deeef8fe02fe82d88e97e84fb01b9b"
+    "sha256": "19030b60a2bc59d65df301e1d15895d7898b6bb29aff8380536ed25f11e1cf5c"
   },
   "limitations": [
     "Local untrusted producer. Hash consistency does not authenticate this receipt.",

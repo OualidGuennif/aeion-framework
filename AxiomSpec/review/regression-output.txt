@@ -41,9 +41,11 @@ test_files_on_disk_unreadable_or_foreign_files_withhold_nothing (test_approvals_
 test_the_example_directory_is_a_complete_store (test_approvals_store_parts.ReleaseStore.test_the_example_directory_is_a_complete_store) ... ok
 test_two_replicas_merge_by_union (test_approvals_store_parts.ReleaseStore.test_two_replicas_merge_by_union) ... ok
 test_a_component_or_a_goal_narrows_the_map (test_diagrams.Diagrams.test_a_component_or_a_goal_narrows_the_map) ... ok
+test_a_goal_that_nothing_satisfies_is_drawn_alone (test_diagrams.Diagrams.test_a_goal_that_nothing_satisfies_is_drawn_alone) ... ok
 test_a_retired_node_is_never_drawn (test_diagrams.Diagrams.test_a_retired_node_is_never_drawn) ... ok
 test_a_view_that_has_nothing_to_draw_says_why (test_diagrams.Diagrams.test_a_view_that_has_nothing_to_draw_says_why) ... ok
 test_more_than_six_of_one_kind_are_counted_and_not_drawn (test_diagrams.Diagrams.test_more_than_six_of_one_kind_are_counted_and_not_drawn) ... ok
+test_only_active_tests_are_counted (test_diagrams.Diagrams.test_only_active_tests_are_counted) ... ok
 test_text_from_the_file_cannot_leave_its_label (test_diagrams.Diagrams.test_text_from_the_file_cannot_leave_its_label) ... ok
 test_the_command_checks_the_file_first_and_never_overwrites (test_diagrams.Diagrams.test_the_command_checks_the_file_first_and_never_overwrites) ... ok
 test_the_map_shows_each_active_goal_requirement_and_component_once (test_diagrams.Diagrams.test_the_map_shows_each_active_goal_requirement_and_component_once) ... ok
@@ -283,6 +285,6 @@ test_every_transition_scenario_states_both_assertions (test_transition_scenarios
 test_one_changed_field_is_a_change (test_transition_scenarios.TransitionObservations.test_one_changed_field_is_a_change) ... ok
 
 ----------------------------------------------------------------------
-Ran 283 tests in 37.239s
+Ran 285 tests in 29.279s
 
 OK
