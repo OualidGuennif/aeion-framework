@@ -10,6 +10,9 @@ edition, which changes only when the package does: each release names the editio
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-26
+
+- Package: AxiomSpec edition 1.2.0.
 - Package: AxiomSpec edition 1.2.0. The format stays `axiomspec/0.3`.
 - Added: `axiom.py lookup`, `context`, `trace` and `gaps` answer from a `spec.json` file as the service does. One project no
   longer needs Docker or a running service.
