@@ -119,6 +119,16 @@ class Sandbox(Case):
                     self.assertEqual(self.http.request(method, concrete, json={}).status_code, 405, path)
         self.assertEqual(self.get('/v1/openapi.json').json(), CONTRACT)
 
+    def test_the_contract_has_a_page_for_people_that_loads_nothing(self):
+        page = self.get('/docs')
+        self.assertEqual((page.status_code, page.headers['content-type']), (200, 'text/html; charset=utf-8'))
+        for path, item in CONTRACT['paths'].items():
+            for method in set(item) & {'get', 'put', 'post'}:
+                self.assertIn(f'<code>{method.upper()} {path}</code>', page.text)
+        self.assertNotIn('<script', page.text)
+        self.assertNotIn('http', page.text.replace('HTTP', ''))
+        self.assertEqual(self.http.get('/docs', headers={'Host': 'evil.example'}).status_code, 421)
+
     def test_every_read_answers_what_the_reference_query_answers(self):
         base = f'/v1/snapshots/{self.head}'
         self.assertEqual(valid('GraphIndex', self.get(base + '/index').json()), self.snapshot.graph)
@@ -196,6 +206,74 @@ class Sandbox(Case):
             self.service.call('propose', baseline=self.head, version='1.1.1', operations=[dict(op='retire', id='CON-006')])
         self.assertEqual(raised.exception.code, 'READ_ONLY')
         self.assertEqual(sorted(p.name for p in self.store.rglob('*')), before)
+
+
+class Registry(Case):
+    """An organization store that something else fills, such as a checkout of a Git repository."""
+
+    def test_a_store_it_may_not_write_is_served_and_never_written(self):
+        files = lambda: {path: path.read_bytes() for path in self.store.rglob('*') if path.is_file()}
+        before, head = files(), digest(canonical(self.spec))
+        for path in [self.store, *self.store.rglob('*')]:
+            path.chmod(0o555 if path.is_dir() else 0o444)
+        self.addCleanup(lambda: [path.chmod(0o755) for path in [self.store, *self.store.rglob('*')] if path.is_dir()])
+        self.assertEqual(self.client(Service([self.store], 'organization')).get('/health/ready').status_code, 503)
+        http = self.client(Service([self.store], 'organization', read_only=True))
+        self.assertEqual(http.get('/health/ready').json()['mode'], 'organization')
+        self.assertEqual(http.get('/v1/projects/' + self.spec['project']['id']).json()['accepted_head']['spec_sha256'], head)
+        self.assertEqual(http.get('/v1/releases/' + head).json(), self.spec)
+        for answer in (http.put('/v1/releases/' + head, json=self.spec),
+                       http.put(f'/v1/releases/{head}/approvals', json=load(LEDGER / 'approvals.json')),
+                       http.post('/v1/candidates', json=dict(baseline=head, version='9.0.0', operations=[dict(op='retire', id='CON-006')]))):
+            self.assertEqual((answer.status_code, valid('Problem', answer.json())['code']), (404, 'READ_ONLY'))
+        self.assertEqual(files(), before)
+
+    def test_a_release_added_to_the_folder_is_served_without_a_restart(self):
+        service = Service([self.store], 'organization', read_only=True)
+        http, project = self.client(service), '/v1/projects/' + self.spec['project']['id']
+        self.assertEqual(http.get(project).json()['head']['version'], self.spec['release']['version'])
+        with mock.patch.object(release_store, 'reference_errors', wraps=release_store.reference_errors) as read, \
+                mock.patch.object(release_diff, 'compare', wraps=release_diff.compare) as compared:
+            (self.store / 'next.json').write_text(json.dumps(self.successor(self.spec, '1.1.1')))
+            answer = http.get(project).json()
+        self.assertEqual((answer['head']['version'], answer['accepted_head']['version']), ('1.1.1', '1.1.1'))
+        # What was verified before is not verified again: a store of a thousand releases took ten seconds after each new one.
+        self.assertEqual((read.call_count, compared.call_count), (1, 1))
+
+    def test_a_token_guards_every_route_but_the_probes(self):
+        token = 'fictional-token-0123456789'
+        service = Service([self.store], 'organization')
+        http = self.client(service, token=token)
+        self.assertEqual([http.get('/health/' + probe).status_code for probe in ('live', 'ready')], [200, 200])
+        for path in ('/v1/snapshots', '/v1/openapi.json', '/docs', '/mcp/', '/nothing'):
+            for headers in ({}, {'Authorization': 'Bearer ' + token[:-1]}, {'Authorization': token}, {'Authorization': 'Basic ' + token}):
+                refused = http.get(path, headers=headers)
+                self.assertEqual((refused.status_code, valid('Problem', refused.json())['code'], refused.headers['www-authenticate']),
+                                 (401, 'UNAUTHORIZED', 'Bearer'), path)
+        self.assertEqual(http.put('/v1/releases/' + 'a' * 64, content=b'{', headers=JSON).status_code, 401)
+        self.assertEqual(http.get('/v1/snapshots', headers={'Authorization': 'Bearer ' + token}).status_code, 200)
+        self.assertEqual(http.get('/v1/snapshots', headers={'Host': 'evil.example', 'Authorization': 'Bearer ' + token}).status_code, 421)
+        for weak in ('short', 'é' * 20):
+            with self.assertRaises(ValueError):
+                create_app(service, token=weak)
+        self.assertEqual(self.client(service, token='').get('/v1/snapshots').status_code, 200)
+
+    def test_no_cache_keeps_an_answer_that_needed_the_token(self):
+        # RFC 9111, 3.5: `public` lets a shared cache store the answer to an authorized request and give it to anyone.
+        token = 'fictional-token-0123456789'
+        service = Service([self.store], 'organization', read_only=True)
+        guarded, open_to_all = self.client(service, token=token), self.client(service)
+        authorized = {'Authorization': 'Bearer ' + token}
+        for path in (f'/v1/releases/{self.head}', f'/v1/snapshots/{self.head}/index', f'/v1/snapshots/{self.head}/context?ids=REQ-004'):
+            answer, public = guarded.get(path, headers=authorized), open_to_all.get(path)
+            self.assertEqual((answer.status_code, answer.headers['cache-control']), (200, 'no-store'), path)
+            self.assertEqual((public.status_code, public.headers['cache-control']), (200, 'public, max-age=31536000, immutable'), path)
+            self.assertEqual(answer.headers['etag'], public.headers['etag'])
+            again = guarded.get(path, headers=authorized | {'If-None-Match': answer.headers['etag']})
+            self.assertEqual((again.status_code, again.content, again.headers['cache-control']), (304, b'', 'no-store'), path)
+        project = '/v1/projects/' + self.spec['project']['id']
+        self.assertEqual(guarded.get(project, headers=authorized).headers['cache-control'], 'no-store')
+        self.assertEqual(open_to_all.get(project).headers['cache-control'], 'no-cache')
 
 
 class Organization(Case):

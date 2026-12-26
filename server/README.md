@@ -5,7 +5,7 @@ This FastAPI server implements the AxiomSpec [service interface](../AxiomSpec/do
 The [deployment guide](DEPLOYMENT.md) describes the Python 3.15 Docker image, Compose, worker processes,
 bounded ingestion, healthchecks, durable publication, recovery and reproducible container/load tests.
 
-Its contract is in [openapi.json](../AxiomSpec/api/openapi.json) and [mcp-tools.json](../AxiomSpec/api/mcp-tools.json), and it serves the first at `/v1/openapi.json`.
+Its contract is in [openapi.json](../AxiomSpec/api/openapi.json) and [mcp-tools.json](../AxiomSpec/api/mcp-tools.json), and it serves the first at `/v1/openapi.json`, and as a page for people at `/docs`.
 
 ## Run
 
@@ -29,6 +29,9 @@ For an organization, the service runs over a whole release store and also accept
 cp -R ../AxiomSpec/examples /tmp/axiom-store
 python3 -m axiom_service --store /tmp/axiom-store --mode organization
 ```
+
+To serve a folder that something else fills, such as a Git checkout, add `--read-only`: see
+[one registry for an organization](DEPLOYMENT.md#one-registry-for-an-organization).
 
 In organization mode, list the held releases and use their digests for queries:
 
@@ -76,13 +79,13 @@ In organization mode each accepted upload becomes its own file in the first stor
 
 An organization request that reads inventories, approvals or verdicts, or writes files, refreshes the store. A pinned read whose source files are unchanged checks those files instead of listing unrelated releases; a missing digest triggers discovery. Several processes on one shared POSIX directory therefore converge on the same files. A request body is limited to one megabyte and a receive deadline before REST or MCP parses it. Excess work returns 503 with bounded client retries, and an accepted release must be readable back.
 
-In sandbox mode with `--repo`, the annotations are read again when a scanned file changes. If that scan cannot complete, code-dependent reads return `CODE_UNAVAILABLE` (503) until it recovers. A context query reads only the release and never looks at the code. Answers that depend on the code carry an ETag and `no-cache`; answers that depend on the release alone are immutable. Context, trace and gap pages include their omissions within the requested byte budget. A lookup over 32,768 UTF-8 bytes returns `RESPONSE_TOO_LARGE` (422).
+In sandbox mode with `--repo`, the annotations are read again when a scanned file changes. If that scan cannot complete, code-dependent reads return `CODE_UNAVAILABLE` (503) until it recovers. A context query reads only the release and never looks at the code. Answers that depend on the code carry an ETag and `no-cache`; answers that depend on the release alone are immutable; a service with a token marks every answer `no-store`. Context, trace and gap pages include their omissions within the requested byte budget. A lookup over 32,768 UTF-8 bytes returns `RESPONSE_TOO_LARGE` (422).
 
 A release verdict also checks its baseline chain. A successor of a failed release cannot become the accepted head, even when signatures under that failed release's new policy verify locally. Invalid reference graphs are reported as failed releases and do not prevent verdicts on unrelated releases.
 
 ## Limits
 
-The service has no authentication and no access policy. Put it behind your gateway, or on a host that only the sandbox can reach. The `Host` check and the JSON media type of writes are not authentication.
+The service knows no users and has no access policy; `AXIOM_TOKEN` in its environment only adds one shared bearer token. Put it behind your gateway, or on a host that only the sandbox can reach. The `Host` check and the JSON media type of writes are not authentication.
 
 The [container qualification](DEPLOYMENT.md#reproduce-the-container-qualification) exercises local concurrency,
 saturation and recovery. It does not establish a large-fleet capacity SLO or qualify a real sandbox.

@@ -10,6 +10,18 @@ edition, which changes only when the package does: each release names the editio
 
 ## [Unreleased]
 
+- Package: AxiomSpec edition 1.2.0. The format stays `axiomspec/0.3`.
+- Added: `axiom.py lookup`, `context`, `trace` and `gaps` answer from a `spec.json` file as the service does. One project no
+  longer needs Docker or a running service.
+- Added: `axiom.py diagram` draws a specification in Mermaid: the map of goals, requirements and components, one object with its
+  links, the state machines, and the data.
+- Added: the service shows its HTTP contract to people at `/docs`, a page with no script. Programs keep `/v1/openapi.json`.
+- Added: one read-only registry for an organization. `--read-only` serves a folder that a Git repository fills and refuses every
+  write; `AXIOM_TOKEN` asks for one shared bearer token; `compose.yaml` takes both, and the folder, from the environment.
+- Improved: a release that was verified is not verified again when another one arrives. With 320 large releases, the answer after
+  a new one took 4.8 seconds and takes 0.2.
+- Docs: the README is shorter, starts with Docker alone, and says when a file is enough and when a registry helps.
+
 ## [1.1.13] - 2026-12-26
 
 - Package: AxiomSpec edition 1.1.11.

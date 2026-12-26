@@ -3,8 +3,8 @@
 The contract file is the interface; this module conforms to it and serves it at /v1/openapi.json. An answer
 that is a function of a release named by digest is immutable: it carries an ETag and may be cached forever.
 An answer that also reads the code beside the release (its annotations and bindings) carries an ETag and is
-revalidated, because the digest does not cover the code. In sandbox mode no other method and no
-organization route exists.
+revalidated, because the digest does not cover the code. When the service asks for a token, no answer may be
+stored. In sandbox mode no other method and no organization route exists.
 """
 from contextlib import asynccontextmanager
 import hashlib
@@ -19,8 +19,8 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import mcp_tools
-from .http_limits import HostCheck, RequestLimits, problem
+from . import contract_page, mcp_tools
+from .http_limits import HostCheck, RequestLimits, TokenCheck, problem
 from .service import EDITION, MAX_BODY_BYTES, PACKAGE, QueryError, Service, strict_json
 
 IMMUTABLE = 'public, max-age=31536000, immutable'
@@ -31,10 +31,10 @@ def configured_app():
     """Uvicorn factory: every worker builds its own service over the same configured files."""
     options = json.loads(os.environ['AXIOM_SERVICE_OPTIONS'])
     try:
-        service = Service(**options['service'])
+        # The token is read here and not passed as an option: a command line is visible to every process of the machine.
+        return create_app(Service(**options['service']), token=os.environ.get('AXIOM_TOKEN'), **options['http'])
     except ValueError as error:  # a configuration the service refuses: stop with its reason, not a traceback
         sys.exit(f'axiom_service: {error}')
-    return create_app(service, **options['http'])
 
 
 def integer(request, name, default):
@@ -75,7 +75,7 @@ def routing_problem(request, error):
     return response
 
 
-def create_app(service, allowed_hosts=(), max_inflight=32, body_timeout=15, allowed_origins=()):
+def create_app(service, allowed_hosts=(), max_inflight=32, body_timeout=15, allowed_origins=(), token=None):
     mcp_server = mcp_tools.build(service)
     hosts = ['127.0.0.1:*', 'localhost:*', '[::1]:*', *allowed_hosts]
     mcp_app = mcp_server.streamable_http_app(
@@ -90,6 +90,10 @@ def create_app(service, allowed_hosts=(), max_inflight=32, body_timeout=15, allo
 
     app = FastAPI(title='AxiomSpec service', version=EDITION, openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan)
     app.add_middleware(RequestLimits, max_inflight=max_inflight, body_timeout=body_timeout)
+    if token:
+        if len(token) < 16 or not token.isascii():
+            raise ValueError('AXIOM_TOKEN needs 16 ASCII characters at least')
+        app.add_middleware(TokenCheck, token=token)
     app.add_middleware(HostCheck, allowed_hosts=hosts)  # added last, so it runs first: before any slot or body read
     app.add_exception_handler(QueryError, lambda request, error: problem(error))
     app.add_exception_handler(StarletteHTTPException, routing_problem)
@@ -97,12 +101,14 @@ def create_app(service, allowed_hosts=(), max_inflight=32, body_timeout=15, allo
     app.add_exception_handler(Exception, lambda request, error: problem(
         QueryError('INTERNAL_ERROR', 'The service could not answer this request', 500)))
     contract = (PACKAGE / 'api/openapi.json').read_bytes()
+    page = contract_page.render(json.loads(contract))
 
     def answer(request, result, immutable=False, status=200):
         """JSON with an ETag. `immutable` says the answer is a function of the digests the request names."""
         body = json.dumps(result, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
         etag = '"' + hashlib.sha256(body).hexdigest() + '"'
-        headers = {'ETag': etag, 'Cache-Control': IMMUTABLE if immutable else 'no-cache'}
+        # RFC 9111, 3.5: `public` lets a shared cache give the answer to an authorized request to a client without the token.
+        headers = {'ETag': etag, 'Cache-Control': 'no-store' if token else IMMUTABLE if immutable else 'no-cache'}
         # Only a read may answer 304. A write has already been applied, and its client needs the body.
         if request.method == 'GET' and request.headers.get('if-none-match') == etag:
             return Response(status_code=304, headers=headers)
@@ -151,6 +157,10 @@ def create_app(service, allowed_hosts=(), max_inflight=32, body_timeout=15, allo
     @app.get('/v1/openapi.json')
     def get_contract():
         return Response(contract, media_type='application/json')
+
+    @app.get('/docs')
+    def get_contract_page():
+        return Response(page, media_type='text/html', headers={'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'"})
 
     @app.get('/v1/snapshots')
     def list_snapshots(request: Request):

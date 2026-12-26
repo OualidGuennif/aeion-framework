@@ -1,15 +1,20 @@
+# docker compose up -d --build            an empty store in a volume, on this machine: upload releases to it
+# AXIOM_STORE=./specs AXIOM_READ_ONLY=1 docker compose up -d --build     serve a folder of specifications, read-only
+# Also: AXIOM_PORT, AXIOM_TOKEN (every request then needs it), AXIOM_MEMORY. See server/DEPLOYMENT.md
 services:
   api:
     build: .
-    image: aeion-framework:1.1.11
+    image: aeion-framework:1.2.0
     init: true
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8787:8787"
+      - "127.0.0.1:${AXIOM_PORT:-8787}:8787"
     environment:
       AXIOM_WORKERS: "2"
+      AXIOM_READ_ONLY: ${AXIOM_READ_ONLY:-}
+      AXIOM_TOKEN: ${AXIOM_TOKEN:-}
     volumes:
-      - axiom-store:/data
+      - ${AXIOM_STORE:-axiom-store}:/data
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m
@@ -17,7 +22,7 @@ services:
     security_opt:
       - no-new-privileges:true
     pids_limit: 128
-    mem_limit: 512m
+    mem_limit: ${AXIOM_MEMORY:-512m}
     cpus: 2
     stop_grace_period: 40s
     logging:
