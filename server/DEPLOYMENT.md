@@ -20,7 +20,7 @@ disables privilege escalation, forwards signals through an init process and give
 The API is published on loopback. The initial organization store is empty; upload the intended releases
 and approvals. The image does not silently seed the store with the example or fictional approval keys.
 
-The Dockerfile uses the official Python 3.15.2 `slim-trixie` image, pinned by its multi-platform digest.
+The Dockerfile uses the official Python 3.15.3 `slim-trixie` image, pinned by its multi-platform digest.
 Dependencies are installed in a separate stage from the existing requirements and tested transitive
 constraints, using binary wheels. pip runs with `--require-hashes`, so every wheel must match a sha256 hash
 in `server/constraints.txt`. Runtime contains no compiler toolchain and runs as UID/GID 10001.
