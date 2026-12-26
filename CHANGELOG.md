@@ -10,6 +10,9 @@ edition, which changes only when the package does: each release names the editio
 
 ## [Unreleased]
 
+## [1.1.13] - 2026-12-26
+
+- Package: AxiomSpec edition 1.1.11.
 - Improved: the service runs on FastAPI 0.168.0 and its Docker image on Python 3.15.3. (#13)
 
 ## [1.1.12] - 2026-12-26
