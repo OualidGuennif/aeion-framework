@@ -10,6 +10,9 @@ edition, which changes only when the package does: each release names the editio
 
 ## [Unreleased]
 
+## [1.1.12] - 2026-12-26
+
+- Package: AxiomSpec edition 1.1.11.
 - Docs: the README points to aeion-template's setups page, which serves a project's own specification with one command.
 
 ## [1.1.11] - 2026-12-25
