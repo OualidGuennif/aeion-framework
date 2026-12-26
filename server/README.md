@@ -5,7 +5,7 @@ This FastAPI server implements the AxiomSpec [service interface](../AxiomSpec/do
 The [deployment guide](DEPLOYMENT.md) describes the Python 3.15 Docker image, Compose, worker processes,
 bounded ingestion, healthchecks, durable publication, recovery and reproducible container/load tests.
 
-Its contract is in [openapi.json](../AxiomSpec/api/openapi.json) and [mcp-tools.json](../AxiomSpec/api/mcp-tools.json), and it serves the first at `/v1/openapi.json`.
+Its contract is in [openapi.json](../AxiomSpec/api/openapi.json) and [mcp-tools.json](../AxiomSpec/api/mcp-tools.json), and it serves the first at `/v1/openapi.json`, and as a page for people at `/docs`.
 
 ## Run
 
@@ -29,6 +29,9 @@ For an organization, the service runs over a whole release store and also accept
 cp -R ../AxiomSpec/examples /tmp/axiom-store
 python3 -m axiom_service --store /tmp/axiom-store --mode organization
 ```
+
+To serve a folder that something else fills, such as a Git checkout, add `--read-only`: see
+[one registry for an organization](DEPLOYMENT.md#one-registry-for-an-organization).
 
 In organization mode, list the held releases and use their digests for queries:
 
@@ -82,7 +85,7 @@ A release verdict also checks its baseline chain. A successor of a failed releas
 
 ## Limits
 
-The service has no authentication and no access policy. Put it behind your gateway, or on a host that only the sandbox can reach. The `Host` check and the JSON media type of writes are not authentication.
+The service knows no users and has no access policy; `AXIOM_TOKEN` in its environment only adds one shared bearer token. Put it behind your gateway, or on a host that only the sandbox can reach. The `Host` check and the JSON media type of writes are not authentication.
 
 The [container qualification](DEPLOYMENT.md#reproduce-the-container-qualification) exercises local concurrency,
 saturation and recovery. It does not establish a large-fleet capacity SLO or qualify a real sandbox.

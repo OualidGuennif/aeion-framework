@@ -1,7 +1,7 @@
 {
   "format": "axiomspec-review-regression-run/0.2",
   "scope": "package_checker",
-  "edition": "1.1.11",
+  "edition": "1.2.0",
   "status": "pass",
   "exit_code": 0,
   "command": [
@@ -9,7 +9,7 @@
     "qa/run_checks.py",
     "--tests-only"
   ],
-  "evaluated_at": "2026-12-22T16:37:39.126382+00:00",
+  "evaluated_at": "2026-12-26T15:38:40.303501+00:00",
   "tests": {
     "test_ids": [
       "test_approvals_store_parts.ApprovalPolicy.test_any_number_of_approvers_is_a_valid_policy_when_keys_can_supply_it",
@@ -54,6 +54,21 @@
       "test_approvals_store_parts.ReleaseStore.test_files_on_disk_unreadable_or_foreign_files_withhold_nothing",
       "test_approvals_store_parts.ReleaseStore.test_the_example_directory_is_a_complete_store",
       "test_approvals_store_parts.ReleaseStore.test_two_replicas_merge_by_union",
+      "test_diagrams.Diagrams.test_a_component_or_a_goal_narrows_the_map",
+      "test_diagrams.Diagrams.test_a_retired_node_is_never_drawn",
+      "test_diagrams.Diagrams.test_a_view_that_has_nothing_to_draw_says_why",
+      "test_diagrams.Diagrams.test_more_than_six_of_one_kind_are_counted_and_not_drawn",
+      "test_diagrams.Diagrams.test_text_from_the_file_cannot_leave_its_label",
+      "test_diagrams.Diagrams.test_the_command_checks_the_file_first_and_never_overwrites",
+      "test_diagrams.Diagrams.test_the_map_shows_each_active_goal_requirement_and_component_once",
+      "test_diagrams.Diagrams.test_the_order_of_the_file_does_not_change_a_diagram",
+      "test_diagrams.Diagrams.test_the_states_follow_the_declared_transitions",
+      "test_diagrams.Diagrams.test_two_fields_with_one_mermaid_name_stay_two_classes",
+      "test_diagrams.Diagrams.test_two_kinds_behind_one_relation_are_counted_apart",
+      "test_diagrams.LocalReads.test_a_cursor_continues_the_same_question",
+      "test_diagrams.LocalReads.test_a_question_that_cannot_be_answered_names_its_code",
+      "test_diagrams.LocalReads.test_code_is_read_only_when_a_repository_is_named",
+      "test_diagrams.LocalReads.test_the_four_questions_answer_as_the_service_does",
       "test_fifth_review.AnnotationScan.test_a_named_folder_is_always_read_and_output_folders_below_it_are_not",
       "test_fifth_review.AnnotationScan.test_a_path_that_does_not_exist_is_an_error_not_an_empty_scan",
       "test_fifth_review.AnnotationScan.test_common_spellings_are_read_and_the_token_without_an_id_is_reported",
@@ -281,7 +296,7 @@
       "test_transition_scenarios.TransitionObservations.test_every_transition_scenario_states_both_assertions",
       "test_transition_scenarios.TransitionObservations.test_one_changed_field_is_a_change"
     ],
-    "tests_run": 268,
+    "tests_run": 283,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
@@ -295,11 +310,11 @@
     },
     {
       "path": "api/openapi.json",
-      "sha256": "9856f57e3b81a9477e4eca5b6934452ce64504324481baf56e4f0f654b595a68"
+      "sha256": "3a57e6adec83fcf812447e97c1a65d644fc3eb44ea5be7f6714be1cde11b3888"
     },
     {
       "path": "axiom.py",
-      "sha256": "0ff8211f28f8c435ac5821d1e812b0a4fe599a977e0f6cef999bb6a43c7a78db"
+      "sha256": "7f69eb8ed2a1a06336dfe0c7381b64b3ad9e528a3dd67ccb2afcc90590309d9b"
     },
     {
       "path": "examples/identity-adapter/approvals.json",
@@ -366,6 +381,10 @@
       "sha256": "4f02c882f2fe09f28ab188d6f554c033b8e8ca308c03bb6b23f5a86d9e09ee45"
     },
     {
+      "path": "qa/diagrams.py",
+      "sha256": "7ec9392323f6392a25db4b2ea6c6345ccdd8a54f83857f45381060996439efab"
+    },
+    {
       "path": "qa/fictional_keys.py",
       "sha256": "9092b4c58b90de04b973ff297978f41a89c81e4b794f372593b1a46ba676136d"
     },
@@ -391,7 +410,7 @@
     },
     {
       "path": "qa/release_store.py",
-      "sha256": "87eae48dcfb3450f827dab4f6b404fd132b92f1a0da82179cafe50c51fd5e300"
+      "sha256": "73bfbb59f36d0bcf155839b9d9a5b6347558dc62d11aff227059d69d594b199e"
     },
     {
       "path": "qa/requirements-qa.txt",
@@ -399,7 +418,7 @@
     },
     {
       "path": "qa/run_checks.py",
-      "sha256": "d8da089b32a8d81506e1895fdcdb600710929faa0874456a0cc27b43a34854af"
+      "sha256": "e09ca95c611c58e8a06e0c3984b36f40fa396ec86192a2828f226ffe8fb1c31f"
     },
     {
       "path": "qa/spec_parts.py",
@@ -408,6 +427,10 @@
     {
       "path": "qa/test_approvals_store_parts.py",
       "sha256": "f1119067061d061f3d72cf297b57558a90b0eb2f3243e3f48bccef3c48633d8e"
+    },
+    {
+      "path": "qa/test_diagrams.py",
+      "sha256": "99c23f5cef26bce294fc3012dfcc17e25ed1eae9b9879578a56690a07dc06db4"
     },
     {
       "path": "qa/test_fifth_review.py",
@@ -501,7 +524,7 @@
   },
   "raw_output": {
     "path": "review/regression-output.txt",
-    "sha256": "16adf8b64b7bda8f2bcad0b96556ab455bb80e83e07d3ba577f3b18b3e9bb757"
+    "sha256": "1cbb38681f28f6c602cb74d1a71a5702a1deeef8fe02fe82d88e97e84fb01b9b"
   },
   "limitations": [
     "Local untrusted producer. Hash consistency does not authenticate this receipt.",

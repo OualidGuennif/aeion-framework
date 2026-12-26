@@ -2,7 +2,7 @@
 
 A format for product specifications that a program can check, with stable IDs, typed links, bounded constraints and evidence from executed tests.
 
-**Edition 1.1.11 · 22 December 2026**
+**Edition 1.2.0 · 26 December 2026**
 Specification format: `axiomspec/0.3` · Profile: `AX-CORE-0.3` · Report format: `axiomspec-report/0.4`.
 
 This package holds the contracts for a local requirements workflow and what an implementation needs to follow them: JSON schemas, a worked example with a reference implementation and executed tests, reference checks for releases, approvals and a release store, a service interface with reference queries, migrations from formats 0.1 and 0.2, and the QA that checks the package itself. The local `axiom.py` command checks a supplied specification and generates its Markdown reading view. It does not implement the full product-phase engine or a runner adapter, and the queries are reference code. [aeion-factory](https://github.com/OualidGuennif/aeion-factory) has an engine built from edition 0.3.0 of these contracts; it reads format 0.1, and this package's QA does not test it.
@@ -97,6 +97,8 @@ Edition 1.1.10 lets an operator pin the trusted genesis of each project with `--
 
 Edition 1.1.11 returns `400 SNAPSHOT_REQUIRED` instead of `404 NOT_FOUND` when a caller requests `/v1/snapshots/current/...` against an organization-mode service, keeping ambiguous snapshot resolution distinct from an absent requirement ID, and adds repository dogfooding (`AGENTS.md`, `knowledge/`, and self-specification `spec/aeion-framework.spec.json` `PROJECT-010`). The [change record](REVIEW.md#edition-1111) has the details.
 
+Edition 1.2.0 answers from a file what only the service answered before: `axiom.py lookup`, `context`, `trace` and `gaps`. It also draws a specification as Mermaid diagrams with `axiom.py diagram`. The [change record](REVIEW.md#edition-120) has the details.
+
 ## Commands
 
 With the QA dependencies installed, run these from the package directory:
@@ -105,6 +107,11 @@ With the QA dependencies installed, run these from the package directory:
 python3 axiom.py check examples/refund-ledger/spec.json
 python3 axiom.py check examples/refund-ledger/spec.json --json
 python3 axiom.py markdown examples/refund-ledger/spec.json --output ledger.md
+python3 axiom.py lookup examples/refund-ledger/spec.json REQ-004
+python3 axiom.py context examples/refund-ledger/spec.json REQ-004 --scope change
+python3 axiom.py trace examples/refund-ledger/spec.json --path examples/refund-ledger/app/ledger.py --repo . --include examples/refund-ledger
+python3 axiom.py gaps examples/refund-ledger/spec.json --phase implementation
+python3 axiom.py diagram examples/refund-ledger/spec.json --view map
 python3 axiom.py compare examples/refund-ledger/releases/1.0.0.json examples/refund-ledger/spec.json
 python3 axiom.py compare examples/refund-ledger/releases/1.0.0.json examples/refund-ledger/spec.json --format markdown --output changes.md
 python3 axiom.py verify-store examples --json
@@ -114,11 +121,24 @@ python3 axiom.py verify-store examples --json
 
 `markdown` runs the same checks first, then writes a view of every node, its links, the open decisions and the metadata. The output is the same for the same input. Edit `spec.json` and regenerate the view; the Markdown is not a second source.
 
+`lookup`, `context`, `trace` and `gaps` run the same checks, then print the JSON that the [service](docs/19_SERVICE_INTERFACE.md) answers to the same question: one object, what binds it or all that a change to it touches, the requirements behind a file, and what is missing before a phase. They read code only when you name it with `--repo`, and `--include` and `--exclude` narrow the scan as they do for the service. The last three answer in pages of `--budget-bytes`: give `next_cursor` back with `--cursor`. An unknown ID exits with 4 and `NOT_FOUND`.
+
+`diagram` runs the same checks, then prints a Mermaid diagram. The same specification always gives the same text, and it shows declared links only.
+
+| `--view` | Shows | `--id` |
+|---|---|---|
+| `map` (default) | Goals, the requirements that satisfy them, the components that implement those, and the number of tests of each requirement | Optional: one goal, component or requirement |
+| `requirement` | One object and everything linked to it. Works for any object | Required |
+| `states` | The state machines, with the event and the guard of each transition | Optional: one state model |
+| `data` | The declared environments as classes | Optional: one environment |
+
+There is no sequence diagram: a scenario does not declare who sends what to whom, and a drawing would have to invent it.
+
 `compare` checks both inputs, then runs the G14 comparison: changed IDs, the version step, compatibility errors and the risk score. It prints JSON by default, and `--format markdown` gives a report to read. A comparison that fails G14 is still printed, with exit code 2. If an input fails its checks, you get the check report and code 2, and in Markdown mode that report goes to stderr and no file is created.
 
 `verify-store` takes files or directories and checks release chains, signatures, approval policies and pinned imports. It prints a summary, with what is missing for each incomplete release, and `--json` gives the full report. `--trusted-genesis PROJECT=DIGEST`, once per project, pins the genesis digest your organization trusts; without a pin, a project that holds two geneses fails. It exits with 0 on pass, 2 on fail, 3 when something is missing (an ancestor or a provider, for instance, or any release at all) and 4 when a path cannot be read. A pass says nothing about product readiness or about who holds a key.
 
-`check`, `markdown` and `compare` accept a specification or a parts manifest. All four commands work from any directory and write to stdout, or with `--output` to a new file. They never overwrite a file and never write into the store. When `compare` or `verify-store` fails to process its input in JSON mode, the error has the format `axiomspec-cli-error/0.1`.
+Every command but `verify-store` accepts a specification or a parts manifest. All of them work from any directory and write to stdout; `markdown`, `diagram`, `compare` and `verify-store` also write to a new file with `--output`. They never overwrite a file and never write into the store. When `compare` or `verify-store` fails to process its input in JSON mode, the error has the format `axiomspec-cli-error/0.1`.
 
 Install the [QA dependencies](qa/requirements-qa.txt), then replay the package checks with `python3 qa/run_checks.py`. The standalone scripts `qa/release_diff.py` and `qa/release_store.py` remain available. Check individual approvals with `python3 qa/approvals.py verify <spec.json> <approvals.json> [<baseline.json>]`. The [assurance matrix](review/ASSURANCE_MATRIX.md) separates declared contracts, package checks that exist, and product capabilities that do not.
 

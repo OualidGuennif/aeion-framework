@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check, read and compare AxiomSpec files, or verify a release store. Never executes product code."""
+"""Check, read, question, draw and compare AxiomSpec files, or verify a release store. Never executes product code."""
 import argparse
 import html
 from heapq import nsmallest
@@ -16,7 +16,10 @@ sys.path.insert(0, str(ROOT / 'qa'))
 
 from check_package import BOUNDS, canonical, check_environment, digest, make_validator, reference_errors, strict_json  # noqa: E402
 from queries import KIND_ORDER, statement  # noqa: E402
+import graph_index  # noqa: E402
+import queries  # noqa: E402
 from run_checks import EDITION, MIN_PYTHON  # noqa: E402
+import diagrams  # noqa: E402
 import spec_parts  # noqa: E402
 import release_diff  # noqa: E402
 import release_store  # noqa: E402
@@ -160,6 +163,23 @@ def comparison_markdown(report):
     return '\n'.join(lines) + '\n'
 
 
+def ask(spec, options):
+    """The answer the service gives to the same read (AX-V-004), from the file and, with --repo, from the code beside it."""
+    annotations, state = [], None
+    if options.repo:
+        scope = options.repo, options.include or ('.',), options.exclude
+        annotations, state = graph_index.scan(*scope), graph_index.signature(*scope)
+    snapshot = queries.Snapshot(spec, annotations, options.repo, state)
+    if options.command == 'lookup':
+        return queries.lookup(snapshot, options.id, options.detail)
+    pages = dict(budget_bytes=options.budget_bytes, cursor=options.cursor)
+    if options.command == 'context':
+        return queries.context(snapshot, [i for i in options.ids.split(',') if i], options.scope, **pages)
+    if options.command == 'trace':
+        return queries.trace(snapshot, options.path, options.symbol, options.id, **pages)
+    return queries.gaps(snapshot, options.phase, **pages)
+
+
 def emit(body, output=None):
     """Write stdout or a new file; preserve every existing file, including inputs."""
     if output is None:
@@ -179,6 +199,32 @@ def main(arguments=None):
     writer = commands.add_parser('markdown', help='generate a Markdown view after checking the specification')
     writer.add_argument('spec', type=Path, help='a specification or parts manifest')
     writer.add_argument('--output', type=Path, help='write a new file instead of stdout; existing files are preserved')
+    drawer = commands.add_parser('diagram', help='print a Mermaid diagram after checking the specification')
+    drawer.add_argument('spec', type=Path, help='a specification or parts manifest')
+    drawer.add_argument('--view', choices=diagrams.VIEWS, default='map', help='what to draw (default: map)')
+    drawer.add_argument('--id', help='only what concerns this ID; the requirement view needs one')
+    drawer.add_argument('--output', type=Path, help='write a new file instead of stdout; existing files are preserved')
+    source = argparse.ArgumentParser(add_help=False)
+    source.add_argument('spec', type=Path, help='a specification or parts manifest')
+    code = argparse.ArgumentParser(add_help=False)
+    code.add_argument('--repo', type=Path, help='the repository whose @req annotations and bindings are read; none by default')
+    code.add_argument('--include', action='append', metavar='PATH', help='a path of the repository to scan (default: all); repeat')
+    code.add_argument('--exclude', action='append', default=[], metavar='PATH', help='a path to leave out; repeat')
+    paged = argparse.ArgumentParser(add_help=False)
+    paged.add_argument('--budget-bytes', type=int, default=queries.MAX_BYTES, help='bytes of one page (default: %(default)s)')
+    paged.add_argument('--cursor', help='next_cursor of the page before')
+    looker = commands.add_parser('lookup', parents=[source, code], help='one object, its statement and its links')
+    looker.add_argument('id')
+    looker.add_argument('--detail', choices=('brief', 'full'), default='brief')
+    binder = commands.add_parser('context', parents=[source, paged], help='what binds the given objects, or all that a change to them touches')
+    binder.add_argument('ids', help='IDs separated by commas')
+    binder.add_argument('--scope', choices=('direct', 'change'), default='direct')
+    tracer = commands.add_parser('trace', parents=[source, code, paged], help='the requirements behind a file or symbol, or the code behind an object')
+    tracer.add_argument('--path')
+    tracer.add_argument('--symbol')
+    tracer.add_argument('--id')
+    finder = commands.add_parser('gaps', parents=[source, code, paged], help='what is missing before a phase')
+    finder.add_argument('--phase', choices=('design', 'implementation'), default='design')
     comparer = commands.add_parser('compare', help='compare two releases with the reference G14 classifier')
     comparer.add_argument('baseline', type=Path, help='the baseline specification or parts manifest')
     comparer.add_argument('candidate', type=Path, help='its candidate specification or parts manifest')
@@ -252,10 +298,17 @@ def main(arguments=None):
         if report['status'] != 'pass':
             print(json.dumps(report, ensure_ascii=False, indent=2), file=sys.stderr)
             return 2
-        emit(markdown(spec, report), options.output)
+        if options.command in ('lookup', 'context', 'trace', 'gaps'):
+            options.repo = getattr(options, 'repo', None)
+            if not options.repo and (getattr(options, 'include', None) or getattr(options, 'exclude', None)):
+                raise ValueError('--include and --exclude narrow the scan of --repo, and no --repo is given')
+            print(json.dumps(ask(spec, options), ensure_ascii=False, indent=2))
+            return 0
+        body = diagrams.diagram(spec, options.view, options.id) if options.command == 'diagram' else markdown(spec, report)
+        emit(body, options.output)
         return 0
     except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
-        message = f'{type(exc).__name__}: {str(exc)[:400]}'
+        message = f"{getattr(exc, 'code', type(exc).__name__)}: {str(exc)[:400]}"
         if options.command == 'check' and options.json:
             print(json.dumps(dict(format='axiomspec-check/0.1', scope='structure_and_references', edition=EDITION,
                                   status='error', message=message, limitations=LIMITS)))

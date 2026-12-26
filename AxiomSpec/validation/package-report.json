@@ -45,14 +45,14 @@
   },
   "subject": {
     "spec_sha256": "5d570af966ab47e067a0ac90eb0d577c137f66dc5fef747324e4e1b91c3dc99e",
-    "source_tree_sha256": "bc988ffcf69a0c6c89c90d6c4ac07483359351dd51f7167bc18e8af231a9c7f2",
+    "source_tree_sha256": "7e3b3bca294dcc257bf8794c6a24daf38c5f42b781da20239185bbe8d5179eeb",
     "policy_sha256": null,
     "toolchain_sha256": "a44a9cae10a4db36b947444cd58263c76fda321b52899aff18382571fb86e3d1",
     "observations_sha256": "8c3e2eb98e4a35870b094143511f235766e45027fb290cee60ebeb855dd8e5f5"
   },
   "runner": {
     "name": "qa/check_package.py",
-    "version": "1.1.11",
+    "version": "1.2.0",
     "trust": "untrusted_local"
   },
   "checks": [
@@ -74,7 +74,7 @@
       "required": true,
       "subject_id": null,
       "pointer": "",
-      "message": "213 local link targets, 3 JSON blocks and 126 unique normative rule headings checked. External URLs not revalidated by this script.",
+      "message": "215 local link targets, 3 JSON blocks and 126 unique normative rule headings checked. External URLs not revalidated by this script.",
       "evidence": [],
       "limitations": []
     },
@@ -162,7 +162,7 @@
       "required": true,
       "subject_id": null,
       "pointer": "",
-      "message": "268 test IDs in a current, successful local receipt; inputs/toolchain/output match. Producer remains untrusted.",
+      "message": "283 test IDs in a current, successful local receipt; inputs/toolchain/output match. Producer remains untrusted.",
       "evidence": [],
       "limitations": []
     },
@@ -219,7 +219,7 @@
     "max_collection_items": 10000
   },
   "metadata": {
-    "evaluated_at": "2026-12-22T16:37:43.354081+00:00",
+    "evaluated_at": "2026-12-26T15:38:44.686920+00:00",
     "attempt": "local-package-qa"
   },
   "limitations": [

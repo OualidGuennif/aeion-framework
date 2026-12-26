@@ -1,7 +1,7 @@
 {
   "format": "axiomspec-test-receipt/0.1",
   "scope": "example_application",
-  "edition": "1.1.11",
+  "edition": "1.2.0",
   "status": "pass",
   "exit_code": 0,
   "command": [
@@ -13,7 +13,7 @@
     "name": "unittest",
     "trust": "untrusted_local"
   },
-  "evaluated_at": "2026-12-22T16:37:41.178068+00:00",
+  "evaluated_at": "2026-12-26T15:38:42.390937+00:00",
   "tests": {
     "test_ids": [
       "test_ledger.Test001CapacityAggregation.test_over_consumed_state_is_detected",
@@ -96,7 +96,7 @@
   "environment": "SQLite database files in a temporary directory on the local host",
   "raw_output": {
     "path": "validation/example-test-output.txt",
-    "sha256": "d0d8255dc9165c99261bdf364677de4db007caeef03b8272ce0ca9220d0c8c20"
+    "sha256": "f62159e196f4c61213c4ab20d1ee22df28e11cbd7a03ad3b34d15ad912727ee1"
   },
   "limitations": [
     "Local untrusted producer. Hash consistency does not authenticate this receipt.",

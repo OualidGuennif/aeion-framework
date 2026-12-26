@@ -2,7 +2,7 @@
 
 ## Target
 
-A local product CLI validates a specification, explains failures, generates reading views and answers bounded queries. The shipped `python3 axiom.py check <spec.json>` and `python3 axiom.py markdown <spec.json>` already provide selected structural checks and a static reading view. Product-phase commands named `axiom` below remain proposed interfaces. The `qa/` programs verify this package and selected reference behavior, not the full product engine; they include release comparison, approval and store verification, graph queries and migrations.
+A local product CLI validates a specification, explains failures, generates reading views and answers bounded queries. The shipped `python3 axiom.py check <spec.json>` and `python3 axiom.py markdown <spec.json>` already provide selected structural checks and a static reading view, its `lookup`, `context`, `trace` and `gaps` answer bounded queries from one file, and `diagram` draws it. Product-phase commands named `axiom` below remain proposed interfaces. The `qa/` programs verify this package and selected reference behavior, not the full product engine; they include release comparison, approval and store verification, graph queries and migrations.
 
 Inspect an existing repository before choosing a stack. For greenfield work, Python 3.14+, standard-library modules and an established JSON Schema validator are a reasonable starting point. Package QA pins its own dependencies separately. Add SQLite only for a measured indexing need.
 

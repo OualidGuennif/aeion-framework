@@ -42,6 +42,7 @@ class Store:
         self.approvals = {}  # (release digest, project id, version) -> merged approvals document
         self.approval_paths = {}  # the same key -> names of the files that held approvals under it
         self.rejected = []   # files that claim a store format and are not valid
+        self.problems, self.comparisons = {}, {}  # by digest: a release never changes, so neither does what these say of it
 
     def add_release(self, spec, name, dependencies=()):
         key = digest(canonical(spec))
@@ -238,7 +239,10 @@ def verify(store, trusted=None):
 
     # Reference failures are known before comparing either end of a link. Comparison and risk traversal
     # require valid typed relations; a bad release must not make the entire store unverifiable.
-    reference_problems = {key: sorted(set(reference_errors(spec))) for key, spec in store.releases.items()}
+    reference_problems = store.problems
+    for key, spec in store.releases.items():
+        if key not in reference_problems:
+            reference_problems[key] = sorted(set(reference_errors(spec)))
     successors = {}
     for key, spec in store.releases.items():
         previous = spec['release']['previous']
@@ -265,7 +269,7 @@ def verify(store, trusted=None):
             if reference_problems[previous['spec_sha256']]:
                 error('INVALID_BASELINE', key, 'The named baseline has invalid references; it cannot govern this release.')
             elif not found:
-                comparison = release_diff.compare(baseline, spec)
+                comparison = store.comparisons.get(key) or store.comparisons.setdefault(key, release_diff.compare(baseline, spec))
                 entry['comparison'] = comparison['status']
                 for problem in comparison['errors']:
                     error(problem['code'], key, problem['message'])

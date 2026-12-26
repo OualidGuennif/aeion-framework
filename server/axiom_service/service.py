@@ -33,6 +33,7 @@ MODES = ('sandbox', 'organization')
 READ = ('listSnapshots', 'getIndex', 'lookup', 'context', 'trace', 'gaps')
 ORGANIZATION = ('getProject', 'getRelease', 'putRelease', 'getApprovals', 'putApprovals', 'getVerdict', 'getStatement',
                 'compare', 'impact', 'propose')
+WRITES = ('putRelease', 'putApprovals', 'propose')
 MAX_BODY_BYTES = BOUNDS['max_input_bytes']  # one file of the store: what is accepted must be readable back
 UMASK = os.umask(0)
 os.umask(UMASK)
@@ -44,12 +45,13 @@ def not_found(what):
 
 class Service:
     def __init__(self, store_paths, mode='sandbox', snapshot=None, repository=None, include=('.',), exclude=(), lock_timeout=1,
-                 trusted_genesis=None):
+                 trusted_genesis=None, read_only=False):
         if mode not in MODES:
             raise ValueError('mode is sandbox or organization')
         # Project id -> the genesis digest the operator trusts. The store alone cannot say which genesis to trust.
         self.trusted_genesis = release_store.trusted_pins(trusted_genesis)
         self.mode, self.paths = mode, [Path(path).resolve() for path in store_paths]
+        self.read_only = read_only  # the store is filled by something else, such as a checkout of a Git repository
         if lock_timeout < 0:
             raise ValueError('lock_timeout must not be negative')
         self.lock_timeout = lock_timeout
@@ -207,6 +209,8 @@ class Service:
             raise not_found(f'Unknown operation {operation}')
         if operation in ORGANIZATION and self.mode != 'organization':
             raise QueryError('READ_ONLY', 'This service is read-only: it serves one snapshot to a sandbox', 404)
+        if self.read_only and operation in WRITES:
+            raise QueryError('READ_ONLY', 'This service only reads its store: a release is added where the store is kept', 404)
         if not self.lock.acquire(timeout=self.lock_timeout):
             raise QueryError('STORE_BUSY', 'This worker is processing another operation; retry with backoff.', 503)
         try:
@@ -245,7 +249,7 @@ class Service:
         if not self.paths or not all(path.exists() and os.access(path, os.R_OK | (os.X_OK if path.is_dir() else 0)) for path in self.paths):
             return False
         directory = next((path for path in self.paths if path.is_dir()), None)
-        return self.mode != 'organization' or directory is None or os.access(directory, os.W_OK | os.X_OK)
+        return self.mode != 'organization' or self.read_only or directory is None or os.access(directory, os.W_OK | os.X_OK)
 
     def _listSnapshots(self):
         held = [self.only] if self.only else sorted(self.store.releases)

@@ -9,7 +9,7 @@ distributed database. Size a deployment from its actual store and request mix.
 From the repository root:
 
 ```bash
-docker build -t aeion-framework:1.1.11 .
+docker build -t aeion-framework:1.2.0 .
 docker compose up --build -d
 curl --fail http://127.0.0.1:8787/health/ready
 ```
@@ -39,7 +39,7 @@ docker run --name axiom-api --init --restart unless-stopped \
   --log-driver local --log-opt max-size=10m --log-opt max-file=3 \
   -e AXIOM_WORKERS=2 -p 127.0.0.1:8787:8787 \
   --mount type=volume,source=axiom-store,target=/data \
-  aeion-framework:1.1.11
+  aeion-framework:1.2.0
 ```
 
 For a bind mount, provision the directory so UID 10001 can read, traverse and write it. A read-only
@@ -51,12 +51,12 @@ docker run --rm --init --read-only --tmpfs /tmp:size=16m \
   --cap-drop ALL --security-opt no-new-privileges:true \
   -p 127.0.0.1:8787:8787 \
   --mount type=bind,source="$PWD/AxiomSpec",target=/spec,readonly \
-  aeion-framework:1.1.11 \
+  aeion-framework:1.2.0 \
   --store /spec/examples/refund-ledger/spec.json --mode sandbox \
   --repo /spec --include examples/refund-ledger --host 0.0.0.0
 ```
 
-The application still requires an authenticated TLS gateway for a multi-user deployment. Apply access
+The application still requires a TLS gateway for a multi-user deployment, and one that knows its users when they may not all see the same. Apply access
 policy there before content is returned. Configure the externally used Host explicitly with
 `--allowed-host`: REST and MCP both answer 421 `INVALID_HOST` under any Host other than `127.0.0.1`,
 `localhost` or `[::1]` with a port, and the values listed. A gateway that forwards its public Host
@@ -75,6 +75,37 @@ holds two geneses has no accepted head; with one, every other genesis of the pro
 checked at start, and a malformed pin stops the service. In sandbox mode, a pin for the project of
 the snapshot requires the pinned genesis to be held and the snapshot's chain to verify with status
 `pass`, or the service does not start.
+
+## One registry for an organization
+
+Keep the specifications of all programs in one Git repository, one folder per program and one file per release:
+
+```text
+specs/PROJECT-010/1.0.0.json
+specs/PROJECT-010/1.1.0.json
+specs/PROJECT-010/1.1.0.approvals.json     when its approval policy asks for signatures
+specs/PROJECT-011/1.0.0.json
+```
+
+People propose a release by pull request, the owners of the folder review it, and CI runs `axiom.py verify-store specs`. The
+service only reads that folder. It takes in new files at the next request, so publishing is a merge and a `git pull`:
+
+```bash
+AXIOM_STORE=./specs AXIOM_READ_ONLY=1 AXIOM_TOKEN="$(openssl rand -hex 24)" docker compose up -d --build
+```
+
+`--read-only` (`AXIOM_READ_ONLY=1`) refuses uploads, approvals and candidates with `READ_ONLY`, and the service is then ready on a
+folder it may not write. `AXIOM_TOKEN`, 16 characters at least, is one shared bearer token for REST and MCP; the health probes
+stay open. It says who may reach the service, not which program each person may see: for that, keep the gateway. Send it over
+HTTPS only.
+
+Each product repository copies the release it builds, with its lock, and its agents and its CI read that copy
+([aeion-template](https://github.com/OualidGuennif/aeion-template/blob/main/knowledge/operations/setups.md#one-registry-for-many-programs)
+does it with `tools/framework/spec pull PROJECT-010`). So the registry answers a few requests a day, and its absence stops nobody.
+
+Measured on an Apple silicon laptop with releases of 220 kB, one worker: 1,000 releases of 40 programs start in 58 seconds and hold
+600 MB, then one more release is verified in 0.2 seconds. Each worker holds its own copy: for a store of that size set
+`AXIOM_MEMORY=2g`.
 
 ## Concurrency and overload
 
@@ -107,7 +138,7 @@ when a response is lost. Use request deadlines and a client concurrency limit; i
 until the process runs out of memory is not a throughput strategy.
 
 `GET /health/live` checks that the application is responding. `GET /health/ready` checks access to the
-configured store, including write access to an organization directory. These probes bypass application
+configured store, including write access to an organization directory unless the service is `--read-only`. These probes bypass application
 admission and the store lock; they do not perform a full scan or approve releases. Docker uses readiness
 for its healthcheck. Transport-level connection saturation can still return 503 before a probe reaches
 the application. Readiness failure should drain traffic; an unhealthy Docker status alone does not
@@ -157,7 +188,7 @@ or from a small synthetic workload.
 With both requirements files installed on the host and Docker available:
 
 ```bash
-python3 tools/check_container.py --image aeion-framework:1.1.11 \
+python3 tools/check_container.py --image aeion-framework:1.2.0 \
   --requests 2000 --concurrency 128 --output /tmp/container-check.json
 ```
 

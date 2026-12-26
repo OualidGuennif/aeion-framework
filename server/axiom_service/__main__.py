@@ -5,6 +5,8 @@ Sandbox, for one coding task (read-only, one snapshot, annotations read from the
 
 Organization (every release of the store, plus candidates, uploads and approvals):
     python3 -m axiom_service --store path/to/store --mode organization
+
+With AXIOM_TOKEN in the environment, every request but the health probes needs it as a bearer token.
 """
 import argparse
 import math
@@ -36,6 +38,8 @@ def arguments(argv=None):
     parser.add_argument('--repo', help='repository whose @req annotations are read (sandbox)')
     parser.add_argument('--include', nargs='+', default=['.'], help='paths under --repo to scan')
     parser.add_argument('--exclude', nargs='*', default=[], help='paths under --repo left out of the scan')
+    parser.add_argument('--read-only', action='store_true', default=os.environ.get('AXIOM_READ_ONLY') == '1',
+                        help='refuse uploads, approvals and candidates: the store is filled elsewhere, such as in a Git repository')
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=os.environ.get('AXIOM_PORT', '8787'))
     parser.add_argument('--allowed-host', action='append', default=[], help='extra Host value REST and MCP accept, such as host.openshell.internal:8787')
@@ -70,7 +74,7 @@ def main():
     os.environ['AXIOM_SERVICE_OPTIONS'] = json.dumps(dict(
         service=dict(store_paths=options.store, mode=options.mode, snapshot=options.snapshot, repository=options.repo,
                      include=options.include, exclude=options.exclude, lock_timeout=options.store_wait,
-                     trusted_genesis=options.trusted_genesis),
+                     trusted_genesis=options.trusted_genesis, read_only=options.read_only),
         http=dict(allowed_hosts=options.allowed_host, allowed_origins=options.allowed_origin,
                   max_inflight=options.max_inflight, body_timeout=options.body_timeout)))
     uvicorn.run('axiom_service.app:configured_app', factory=True, workers=options.workers,

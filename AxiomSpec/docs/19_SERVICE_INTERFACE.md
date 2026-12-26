@@ -2,7 +2,7 @@
 
 How a coding agent and an organization reach a release without holding the whole specification.
 
-The interface is three files: [openapi.json](../api/openapi.json) for HTTP, [mcp-tools.json](../api/mcp-tools.json) for MCP and [graph.schema.json](../schemas/graph.schema.json) for the index. `qa/graph_index.py` and `qa/queries.py` are the reference implementations; a reference server that transports them lives beside the package. The specification format is unchanged: everything here is derived from a release.
+The interface is three files: [openapi.json](../api/openapi.json) for HTTP, [mcp-tools.json](../api/mcp-tools.json) for MCP and [graph.schema.json](../schemas/graph.schema.json) for the index. `qa/graph_index.py` and `qa/queries.py` are the reference implementations; a reference server that transports them lives beside the package, and `python3 axiom.py lookup|context|trace|gaps` calls them on one file, with no server. The specification format is unchanged: everything here is derived from a release.
 
 ## What the agent holds
 
@@ -97,7 +97,7 @@ In organization mode the service also accepts releases and approvals. A release 
 
 An upload grants nothing. What makes a release usable is its verdict: its link to its baseline, the comparison, its approvals and its imports, computed from the files held. An uploaded release is kept whatever its verdict, and it becomes the accepted head of its project only when that verdict is pass and it descends from the trusted genesis of its project (AX-L-010). The service receives its genesis pins when it starts (`--trusted-genesis PROJECT=DIGEST`, once per project), and `getProject` reports the genesis of a project and whether it is pinned.
 
-The service keeps no durable state between requests other than files. In-memory views are disposable. It authenticates nobody: it sits behind the organization's gateway, and access policy is applied there before any content is returned (AX-K-009).
+The service keeps no durable state between requests other than files. In-memory views are disposable. It knows no users: it sits behind the organization's gateway, and access policy is applied there before any content is returned (AX-K-009). A deployment can add one shared bearer token (`UNAUTHORIZED`, 401, on every route but the probes) and can refuse every write (`READ_ONLY`).
 
 ### AX-V-008 — Candidates from edits
 
@@ -138,5 +138,5 @@ A candidate enters the store only when it passes these checks, and the answer sa
 
 - The queries follow declared links and annotations. An undeclared dependency, a requirement nobody annotated and a call path through other code are not found, and each answer states this.
 - Symbols are resolved for Python only. No call graph is built.
-- The reference server has no authentication or access control; multi-user deployment requires an authenticated gateway. The `Host` check and the JSON media type of writes are not authentication. Each worker serializes store operations with bounded admission and lock waits. Inventories, approvals, verdicts and writes refresh the store; pinned reads check their own unchanged source files. The repository's deployment guide records local container concurrency and recovery tests and their workload limits; these are not a production capacity SLO.
+- The reference server has no access control beyond one optional shared token; a deployment whose users may not all see the same requires an authenticated gateway. The `Host` check and the JSON media type of writes are not authentication. Each worker serializes store operations with bounded admission and lock waits. Inventories, approvals, verdicts and writes refresh the store; pinned reads check their own unchanged source files. The repository's deployment guide records local container concurrency and recovery tests and their workload limits; these are not a production capacity SLO.
 - A delivery records what was supplied. It does not show that an agent read or obeyed it.

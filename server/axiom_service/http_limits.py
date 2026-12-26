@@ -1,4 +1,5 @@
-"""Check the Host, then bound admission and request bodies, before REST or MCP parses untrusted input."""
+"""Check the Host and the token, then bound admission and request bodies, before REST or MCP parses untrusted input."""
+import hmac
 import json
 import threading
 
@@ -7,7 +8,7 @@ from starlette.responses import Response
 
 from .service import MAX_BODY_BYTES, QueryError
 
-TITLES = {400: 'Invalid request', 404: 'Not found', 405: 'Method not allowed', 408: 'Request timeout', 409: 'Conflict',
+TITLES = {400: 'Invalid request', 401: 'Unauthorized', 404: 'Not found', 405: 'Method not allowed', 408: 'Request timeout', 409: 'Conflict',
           413: 'Body too large', 415: 'Unsupported media type', 421: 'Misdirected request', 422: 'Invalid document',
           500: 'Internal error', 503: 'Service unavailable'}
 PROBES = ('/health/live', '/health/ready')
@@ -19,6 +20,8 @@ def problem(error):
     headers = {'Cache-Control': 'no-store'}
     if error.status == 503:
         headers['Retry-After'] = '1'
+    if error.status == 401:
+        headers['WWW-Authenticate'] = 'Bearer'
     return Response(json.dumps(body), status_code=error.status, media_type='application/problem+json', headers=headers)
 
 
@@ -45,6 +48,22 @@ class HostCheck:
         hosts = [value for name, value in scope['headers'] if name.lower() == b'host']
         if len(hosts) != 1 or not host_allowed(hosts[0].decode('latin-1'), self.allowed):
             error = QueryError('INVALID_HOST', 'This service does not answer under that Host; add it with --allowed-host.', 421)
+            return await problem(error)(scope, receive, send)
+        return await self.app(scope, receive, send)
+
+
+class TokenCheck:
+    """One shared bearer token for every route but the health probes. It says who may reach the service, not what each may see."""
+
+    def __init__(self, app, token):
+        self.app, self.expected = app, b'Bearer ' + token.encode('ascii')
+
+    async def __call__(self, scope, receive, send):
+        if scope['type'] != 'http' or (scope['method'] == 'GET' and scope['path'] in PROBES):
+            return await self.app(scope, receive, send)
+        given = [value for name, value in scope['headers'] if name.lower() == b'authorization']
+        if len(given) != 1 or not hmac.compare_digest(given[0], self.expected):
+            error = QueryError('UNAUTHORIZED', 'This service needs its bearer token.', 401)
             return await problem(error)(scope, receive, send)
         return await self.app(scope, receive, send)
 

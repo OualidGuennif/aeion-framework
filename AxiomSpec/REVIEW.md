@@ -1,6 +1,6 @@
 # Final global review
 
-Edition 1.1.11 · 22 December 2026. The change records from [1.1.3](#edition-113) to [1.1.11](#edition-1111) describe the latest corrections; [1.1.2](#edition-112) describes the file commands and [1.1.1](#edition-111) the Docker runtime. Earlier sections are historical. Their limits and measurements apply to those editions unless a later section explicitly updates them.
+Edition 1.2.0 · 26 December 2026. The change records from [1.1.3](#edition-113) to [1.2.0](#edition-120) describe the latest corrections; [1.1.2](#edition-112) describes the file commands and [1.1.1](#edition-111) the Docker runtime. Earlier sections are historical. Their limits and measurements apply to those editions unless a later section explicitly updates them.
 
 ## Verdict
 
@@ -455,6 +455,24 @@ evidence of an unbounded distributed write architecture, multi-region storage co
 qualification, production identity controls or an enterprise capacity SLO. The full repository's service
 deployment guide defines the runtime settings and reproduction commands. This remains a reference
 implementation, reviewed and tested by its author rather than an independent assessor.
+
+## Edition 1.2.0
+
+26 December 2026. Local reads and diagrams, from one file and without a service. The format stays `axiomspec/0.3`, and the
+HTTP and MCP contracts do not change.
+
+- **The four questions, from the file.** `axiom.py lookup`, `context`, `trace` and `gaps` call the functions of `qa/queries.py` that the
+  service transports, so both give the same JSON for the same release and code. Code is scanned only with `--repo`. One project
+  with its specification in its own repository no longer needs a running service.
+- **Diagrams.** `axiom.py diagram` prints Mermaid text with four views: `map`, `requirement`, `states` and `data`. It is a pure
+  function of the specification, sorted by ID; text from the file is escaped inside its label, retired objects are left out, and more
+  than six linked objects of one kind are counted instead of drawn. No sequence view: the format does not say who sends
+  what to whom in a scenario.
+- **Measured and not added: a second authoring format.** Two prototypes wrote the ledger as nested components with inherited
+  fields. The fields that can be inherited are 4.5% of the ledger without its spaces, scenarios and constraints are 39%,
+  and an error in the compiled file has to be traced back to its source. `spec.json` stays the only source.
+
+Fifteen package tests were added. No dependency was added.
 
 ## Edition 1.1.11
 

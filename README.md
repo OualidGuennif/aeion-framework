@@ -6,30 +6,52 @@
 ![python](https://img.shields.io/badge/python-3.14%2B-3776ab)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-AxiomSpec 0.3 is a format for writing down what a product must do, in one `spec.json` file that a
-program can check. Every goal, requirement, constraint, scenario and test in it has an ID and links to
-the others, so you can ask which test covers a requirement, what a release changed, and who approved it.
+**Write down what a product must do in one file that a program can check, and that a coding agent cannot misread.**
 
-Coding agents now write code faster than people can check it against what was asked. A prompt or a
-design document does not help much there: no checker runs on prose, and nobody can say which sentence a
-given test proves. AxiomSpec keeps the same content as structured data, and the checks in this
-repository read it.
+A prompt or a design document is prose: nothing checks it, and nobody can say which sentence a test proves. AxiomSpec keeps the
+same content in one `spec.json`:
+
+- 📚 **One vocabulary.** Each domain term is defined once, with its unit and its context.
+- 🔗 **Everything has an ID.** Goals, requirements, constraints, scenarios and tests link to each other.
+- ✅ **Pass, fail or unknown.** A program checks the links, and unknown never counts as a pass.
+- 🔍 **Versions you can compare.** Two releases give the exact list of what changed, who must approve it, and who it affects.
+
+```python
+# @req REQ-004
+def authorize(principal, request_tenant, resource_tenant):
+```
+
+An agent that opens this code gets the exact text of `REQ-004`, not the whole specification.
+
+## Start
+
+**To build a project with an agent**, use [aeion-template](https://github.com/OualidGuennif/aeion-template): it reads your
+`spec/spec.json` with nothing to run. **To have it all**, with a documentation site and a chat, use
+[aeion-core](https://github.com/OualidGuennif/aeion-core): one command.
+
+**To try the format here**, with only Docker:
+
+```bash
+docker build -t aeion-framework:1.2.0 .
+alias axiom='docker run --rm -v "$PWD:/work:ro" -w /work --entrypoint python aeion-framework:1.2.0 /app/AxiomSpec/axiom.py'
+
+axiom check   AxiomSpec/examples/refund-ledger/spec.json                    # is it valid?
+axiom lookup  AxiomSpec/examples/refund-ledger/spec.json REQ-004            # what does one requirement say?
+axiom context AxiomSpec/examples/refund-ledger/spec.json REQ-004 --scope change   # what does a change to it touch?
+axiom diagram AxiomSpec/examples/refund-ledger/spec.json --view states      # a picture, in Mermaid
+```
+
+Or with Python 3.14 or later: `pip install -r AxiomSpec/qa/requirements-qa.txt` in a virtual environment, then
+`python AxiomSpec/axiom.py check …`. The example is a fictional
+[refund ledger](AxiomSpec/docs/13_REFUND_LEDGER_WALKTHROUGH.md) with two signed releases and executed tests.
+
+## How it works
 
 ```mermaid
-flowchart TB
-  subgraph specify ["1 · Specify and approve"]
-    direction LR
-    idea["Idea, examples<br/>and decisions"] --> spec[("spec.json<br/>AxiomSpec 0.3")]
-    spec --> checks{{"Deterministic checks<br/>pass · fail · unknown"}}
-    checks --> release["Signed release<br/>version · digest · approvals"]
-  end
-  subgraph build ["2 · Build and prove"]
-    direction LR
-    agent["Coding agent<br/>index · @req · MCP"] --> code["Code and tests"]
-    code --> evidence["Executed tests<br/>as evidence"]
-    evidence --> next["Next release: diff,<br/>risk score, back to 1"]
-  end
-  specify ==> build
+flowchart LR
+  idea["Idea, examples<br/>and decisions"] --> spec[("spec.json")] --> checks{{"Checks<br/>pass · fail · unknown"}} --> release["Release<br/>version · fingerprint · approvals"]
+  release --> agent["Agent reads<br/>one requirement at a time"] --> code["Code and tests<br/>with their IDs"] --> evidence["Executed tests<br/>as evidence"]
+  evidence -. "next release" .-> spec
 
   classDef source fill:#ede9fe,stroke:#6f42c1,color:#1e1b4b
   classDef gate fill:#fef3c7,stroke:#b45309,color:#451a03
@@ -39,112 +61,45 @@ flowchart TB
   class evidence proof
 ```
 
-## What it does
+There is no database and no clock: files go in, and the same files always give the same answer. A missing file makes it unknown.
 
-Each check answers pass, fail or unknown, and unknown never counts as a pass. A requirement linked to
-code is only a claim until an executed test with a receipt covers it.
+## File, or service?
 
-Every specification names the release before it. Comparing two releases lists each change by ID, says
-whether the version needs a patch, minor or major step, and computes a risk score from the weights of
-the requirements touched. In the example ledger, release 1.1.0 has 136 changes, needs a minor step and
-scores 194.25 points.
+| You have | Use |
+| --- | --- |
+| One project | The file. `axiom.py` and aeion-template read it, nothing runs |
+| Many programs and teams | [One registry](server/DEPLOYMENT.md#one-registry-for-an-organization): a single container that serves your Git folder of specifications |
+| An agent in a sandbox, or an MCP client | The [service](server/README.md), over HTTP and MCP |
 
-The specification also holds its own approval policy: how many approvers each risk band needs, and
-which methods count (passkeys, single sign-on, or whatever your approval service signs). The
-signatures are checked from the files, with no server involved.
-
-A coding agent never reads the whole specification. It gets a 31 KB index instead of the 220 KB file,
-code annotated with `@req`, and a read-only service over HTTP and MCP. When it is unsure, it asks for
-one requirement, for what constrains it, or for everything a change touches.
-
-Verification needs only files. There is no database, log or clock, and the result is the same in
-whatever order the files arrive and from whichever copy they come. A missing file makes the answer
-unknown, and two conflicting releases are reported as a fork.
-
-Specifications can depend on each other. A product pins the releases of the services it uses by
-digest, and when a provider changes, the comparison follows the change into each consumer's
-requirements.
-
-An annotation in the code, and the request an agent sends to read that requirement:
-
-```python
-# @req REQ-004 CON-005
-def authorize(principal, request_tenant, resource_tenant):
-```
+The registry, on a folder with one subfolder per program:
 
 ```bash
-curl -s http://127.0.0.1:8787/v1/snapshots/current/nodes/REQ-004
+AXIOM_STORE=./specs AXIOM_READ_ONLY=1 docker compose up -d --build     # http://127.0.0.1:8787, its contract at /docs
 ```
+
+Each team then takes the program it builds with `tools/framework/spec pull PROJECT-010` and commits it. The registry can be
+away: nobody waits for it.
 
 ## What is here
 
 | Path | Content |
 | --- | --- |
-| [`AxiomSpec/`](AxiomSpec/README.md) | The package, edition 1.1.11: contracts, JSON schemas, a file checker, Markdown generation, release comparison and store verification, with a worked example (a fictional [refund ledger](AxiomSpec/docs/13_REFUND_LEDGER_WALKTHROUGH.md) in two signed releases, with executed tests) |
-| [`server/`](server/README.md) | The FastAPI REST and MCP service, with a Python 3.15 Docker image, bounded admission and persistent file storage |
-| [`playbooks/`](playbooks/01_NEW_PROJECT_AXIOMSPEC.md) | Three procedures: [a new project](playbooks/01_NEW_PROJECT_AXIOMSPEC.md), [an existing one](playbooks/02_EXISTING_PROJECT_NVIDIA_TO_AXIOMSPEC.md), and [an agent in a sandbox](playbooks/03_AGENT_IN_A_SANDBOX.md) |
-| [`CHANGELOG.md`](CHANGELOG.md) | What each release of this repository changed, and the package edition it carries |
+| [`AxiomSpec/`](AxiomSpec/README.md) | The package, edition 1.2.0: the format, its schemas, the `axiom.py` command, the example and the full documentation |
+| [`server/`](server/README.md) | The HTTP and MCP service, its Docker image and its [deployment guide](server/DEPLOYMENT.md) |
+| [`playbooks/`](playbooks/01_NEW_PROJECT_AXIOMSPEC.md) | Procedures for an agent: [a new project](playbooks/01_NEW_PROJECT_AXIOMSPEC.md), [an existing one](playbooks/02_EXISTING_PROJECT_NVIDIA_TO_AXIOMSPEC.md), [an agent in a sandbox](playbooks/03_AGENT_IN_A_SANDBOX.md) |
+| [`spec/`](spec/aeion-framework.spec.json) | The specification of the service itself, in its own format |
 
-The Æion family:
+To compare two releases or verify a folder of them: `axiom.py compare OLD.json NEW.json` and `axiom.py verify-store FOLDER`. All
+commands are in the [package guide](AxiomSpec/README.md#commands).
 
-| Repository | Role |
-| --- | --- |
-| aeion-framework (this one) | The method itself: the format, the checks, the example and the playbooks |
-| [aeion-template](https://github.com/OualidGuennif/aeion-template) | A project template for coding agents. With this service running, an agent gets a requirement when it opens the code that names it, and cannot edit that code before |
-| [aeion-core](https://github.com/OualidGuennif/aeion-core) | (still on-going build) A local web app that takes a feature from brainstorm to a checked specification |
-
-## Quick start
-
-To build a project with a coding agent, start from
-[aeion-template](https://github.com/OualidGuennif/aeion-template/blob/main/knowledge/operations/setups.md#unlock-the-full-potential):
-its `tools/framework/serve up` runs this service in Docker on your own `spec/spec.json`. To try the format itself, stay here.
-
-With Python 3.14 or later:
+## Contribute
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r AxiomSpec/qa/requirements-qa.txt -r server/requirements.txt
-.venv/bin/python AxiomSpec/axiom.py check AxiomSpec/examples/refund-ledger/spec.json
-.venv/bin/python AxiomSpec/axiom.py markdown AxiomSpec/examples/refund-ledger/spec.json --output ledger.md
+(cd AxiomSpec && ../.venv/bin/python qa/run_checks.py)          # the package; it rewrites its receipts
+.venv/bin/python -m unittest discover -s server/tests           # the service
+.venv/bin/python tools/check_repo.py                            # the guides
 ```
 
-Replace the example path with your own specification. `check` reads strict JSON and verifies the
-schema, the environments and selected reference rules; add `--json` for a report a program can read.
-`markdown` runs the same checks, then writes a view of the requirements, decisions, constraints and
-links. Without `--output` it prints to stdout, and it never overwrites a file. Both accept a parts
-manifest, and neither runs product code.
-
-The same CLI compares releases and verifies a whole store from its files:
-
-```bash
-.venv/bin/python AxiomSpec/axiom.py compare AxiomSpec/examples/refund-ledger/releases/1.0.0.json AxiomSpec/examples/refund-ledger/spec.json
-.venv/bin/python AxiomSpec/axiom.py verify-store AxiomSpec/examples --json
-```
-
-`compare` prints JSON; add `--format markdown --output changes.md` for a report to read. `verify-store`
-checks release chains, approvals and imports, says what is missing when it cannot conclude, and
-exits with 3 in that case.
-
-To replay the package QA, including the ledger's tests, run the following from `AxiomSpec` with the
-dependencies installed. It rewrites the package's receipts:
-
-```bash
-../.venv/bin/python qa/run_checks.py
-```
-
-From that directory, compare the two releases of the ledger with:
-
-```bash
-../.venv/bin/python qa/release_diff.py examples/refund-ledger/releases/1.0.0.json examples/refund-ledger/spec.json
-```
-
-The service has its own [README](server/README.md) and tests
-(`.venv/bin/python -m unittest discover -s server/tests`), and `tools/check_repo.py` checks the repository
-guides and playbooks. CI runs these on Python 3.14 and 3.15 and also qualifies the Docker image.
-
-For Docker, run `docker compose up --build -d` from the repository root. This starts the organization API
-on `http://127.0.0.1:8787` with a persistent named volume. The [deployment guide](server/DEPLOYMENT.md)
-covers pinned snapshots, concurrency limits, healthchecks, recovery and the scope of the load tests.
-
-## License
-
-[MIT](LICENSE).
+CI runs them on Python 3.14 and 3.15 and qualifies the Docker image. [Changelog](CHANGELOG.md) ·
+[Security](SECURITY.md) · [MIT license](LICENSE)
