@@ -90,10 +90,14 @@ The Æion family:
 | Repository | Role |
 | --- | --- |
 | aeion-framework (this one) | The method itself: the format, the checks, the example and the playbooks |
-| [aeion-template](https://github.com/OualidGuennif/aeion-template) | A project template that makes the method executable |
+| [aeion-template](https://github.com/OualidGuennif/aeion-template) | A project template for coding agents. With this service running, an agent gets a requirement when it opens the code that names it, and cannot edit that code before |
 | [aeion-core](https://github.com/OualidGuennif/aeion-core) | (still on-going build) A local web app that takes a feature from brainstorm to a checked specification |
 
 ## Quick start
+
+To build a project with a coding agent, start from
+[aeion-template](https://github.com/OualidGuennif/aeion-template/blob/main/knowledge/operations/setups.md#unlock-the-full-potential):
+its `tools/framework/serve up` runs this service in Docker on your own `spec/spec.json`. To try the format itself, stay here.
 
 With Python 3.14 or later:
 
