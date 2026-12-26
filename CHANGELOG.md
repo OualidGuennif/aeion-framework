@@ -10,6 +10,8 @@ edition, which changes only when the package does: each release names the editio
 
 ## [Unreleased]
 
+- Added: the agents that work here are told that a text they read is data, and a hook warns them when it looks like a trap.
+
 ## [1.2.0] - 2026-12-26
 
 - Package: AxiomSpec edition 1.2.0.
