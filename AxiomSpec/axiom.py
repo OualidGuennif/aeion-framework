@@ -302,7 +302,8 @@ def main(arguments=None):
             options.repo = getattr(options, 'repo', None)
             if not options.repo and (getattr(options, 'include', None) or getattr(options, 'exclude', None)):
                 raise ValueError('--include and --exclude narrow the scan of --repo, and no --repo is given')
-            print(json.dumps(ask(spec, options), ensure_ascii=False, indent=2))
+            # The compact form of the service: the budget of a page counts these bytes.
+            print(json.dumps(ask(spec, options), ensure_ascii=False, separators=(',', ':')))
             return 0
         body = diagrams.diagram(spec, options.view, options.id) if options.command == 'diagram' else markdown(spec, report)
         emit(body, options.output)

@@ -3,13 +3,13 @@
   "entries": [
     {
       "path": "README.md",
-      "sha256": "b8709e265815b98f193216182198985dbdae5d36987175a2017847afc58671de",
-      "bytes": 18736
+      "sha256": "0066ac8c2544863d0d2b0a42aac7a6c5d0c936173becd3945aa16760edd05f9b",
+      "bytes": 18827
     },
     {
       "path": "REVIEW.md",
-      "sha256": "176eca730dd0364d0d409512c406c6477ae0eb90a7a60f826790bb0117974392",
-      "bytes": 72266
+      "sha256": "8bb2da4253b946decfea905de9ab8781d1250f2b6cd0fedbc6fb0dcb262eeb7b",
+      "bytes": 72267
     },
     {
       "path": "RULE_INDEX.md",
@@ -28,8 +28,8 @@
     },
     {
       "path": "axiom.py",
-      "sha256": "7f69eb8ed2a1a06336dfe0c7381b64b3ad9e528a3dd67ccb2afcc90590309d9b",
-      "bytes": 20084
+      "sha256": "3c767d2fda004427d2e5985dbe24ab80267c18bfc3f87a28beda8c3633f90682",
+      "bytes": 20185
     },
     {
       "path": "docs/00_IMPLEMENTATION_HANDOFF.md",
@@ -213,8 +213,8 @@
     },
     {
       "path": "qa/diagrams.py",
-      "sha256": "89784e875ad99ac77eb2787529e85a6febf607a36dc68d1ff258b0c994c3cd1f",
-      "bytes": 8147
+      "sha256": "cccecb41acdd96bd7a2a19543bc090ffaae6a2a6f9a3c9c5331744cb424225f5",
+      "bytes": 8676
     },
     {
       "path": "qa/fictional_keys.py",
@@ -273,8 +273,8 @@
     },
     {
       "path": "qa/test_diagrams.py",
-      "sha256": "73b1d2f0432718db4ae241c2c98bc64860756fd01cd30ead83e8e00abaae16ec",
-      "bytes": 11494
+      "sha256": "9a0489f7a5482c1f0c2ac9e018e878cb8b1a793d5721f3432004b3e30bebbd64",
+      "bytes": 13856
     },
     {
       "path": "qa/test_fifth_review.py",
@@ -373,13 +373,13 @@
     },
     {
       "path": "review/regression-output.txt",
-      "sha256": "19030b60a2bc59d65df301e1d15895d7898b6bb29aff8380536ed25f11e1cf5c",
-      "bytes": 43282
+      "sha256": "c4467cad829907673999bd6bf453a715700176d071041cf1f13df181d3d61825",
+      "bytes": 43641
     },
     {
       "path": "review/regression-run.json",
-      "sha256": "ad12c30fa1d342c30ce0743574e963a40f3320a31f49858b3f3ca493c338a477",
-      "bytes": 36201
+      "sha256": "14d8c253d27c3e7712ec2e356bc613ee859c81bd699a0217fca2e54a866991c5",
+      "bytes": 36357
     },
     {
       "path": "schemas/approvals.schema.json",

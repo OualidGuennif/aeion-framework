@@ -3,8 +3,8 @@
 The contract file is the interface; this module conforms to it and serves it at /v1/openapi.json. An answer
 that is a function of a release named by digest is immutable: it carries an ETag and may be cached forever.
 An answer that also reads the code beside the release (its annotations and bindings) carries an ETag and is
-revalidated, because the digest does not cover the code. In sandbox mode no other method and no
-organization route exists.
+revalidated, because the digest does not cover the code. When the service asks for a token, no answer may be
+stored. In sandbox mode no other method and no organization route exists.
 """
 from contextlib import asynccontextmanager
 import hashlib
@@ -107,7 +107,8 @@ def create_app(service, allowed_hosts=(), max_inflight=32, body_timeout=15, allo
         """JSON with an ETag. `immutable` says the answer is a function of the digests the request names."""
         body = json.dumps(result, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
         etag = '"' + hashlib.sha256(body).hexdigest() + '"'
-        headers = {'ETag': etag, 'Cache-Control': IMMUTABLE if immutable else 'no-cache'}
+        # RFC 9111, 3.5: `public` lets a shared cache give the answer to an authorized request to a client without the token.
+        headers = {'ETag': etag, 'Cache-Control': 'no-store' if token else IMMUTABLE if immutable else 'no-cache'}
         # Only a read may answer 304. A write has already been applied, and its client needs the body.
         if request.method == 'GET' and request.headers.get('if-none-match') == etag:
             return Response(status_code=304, headers=headers)

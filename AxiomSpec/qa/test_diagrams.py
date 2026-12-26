@@ -1,8 +1,10 @@
 """The diagrams and the local reads of axiom.py: views of a checked file, the same text and answers each time."""
 import copy
+import html
 import json
 from pathlib import Path
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -132,6 +134,26 @@ class Diagrams(unittest.TestCase):
         steps = sum(len(n['data']['transitions']) for n in self.spec['nodes'] if n['kind'] == 'StateModel')
         self.assertEqual(sum(' --> ' in line and '[*]' not in line for line in text.splitlines()), steps)
 
+    def test_a_transition_label_keeps_its_whole_text(self):
+        """In a state diagram `;` ends an unquoted label: the only ones left are those that end an entity code of Mermaid."""
+        code = re.compile(r'#(\d+|[a-z]+);')
+        decoded = lambda text: code.sub(lambda m: chr(int(m[1])) if m[1].isdigit() else html.unescape(f'&{m[1]};'), text)
+        events = {event: event for event in ('reserve; record', 'a & b', 'a < b', 'a > b', 'say "go"', 'issue #59', ';', '#59;', '&lt;',
+                                             '#amp; &amp; <b>"x";</b> #')}
+        events['one: two; three'] = 'one  two; three'
+        # The limit counts the characters of the text, so a code is written whole or not at all.
+        events |= {'x' * n + ';&' + 'y' * 20: ('x' * n + ';&' + 'y' * 20)[:59] + '…' for n in range(52, 62)}
+        for event, expected in events.items():
+            for guard in ('CON-002', None):
+                def edit(spec):
+                    model = next(n for n in spec['nodes'] if n['kind'] == 'StateModel')
+                    model['data']['transitions'][0].update(event=event, guard_id=guard)
+                with self.subTest(event=event, guard=guard):
+                    line = next(line for line in diagrams.diagram(self.edited(edit), 'states').splitlines() if '_0 --> MODEL_001_1: ' in line)
+                    text = line.split(': ', 1)[1]
+                    self.assertNotIn(';', code.sub('', text))
+                    self.assertEqual(decoded(text), expected + (f' [{guard}]' if guard else ''))
+
     def test_a_view_that_has_nothing_to_draw_says_why(self):
         for view, only, why in (('requirement', None, 'needs --id'), ('states', 'REQ-001', 'no state model'),
                                 ('data', 'ENV-999', 'no environment'), ('map', 'TERM-001', 'not a goal')):
@@ -179,6 +201,18 @@ class LocalReads(unittest.TestCase):
         self.assertTrue(first['next_cursor'])
         second = self.read('context', 'REQ-001', '--scope', 'change', '--budget-bytes', '8192', '--cursor', first['next_cursor'])
         self.assertFalse({i['id'] for i in first['items']} & {i['id'] for i in second['items']})
+
+    def test_what_is_printed_stays_within_the_budget(self):
+        for arguments in (('context', 'REQ-001', '--scope', 'change'), ('trace', '--id', 'REQ-001'), ('gaps',)):
+            for budget in (4096, 8192):
+                cursor = ()
+                while cursor is not None:
+                    with self.subTest(arguments=arguments, budget=budget, cursor=cursor):
+                        result = cli(arguments[0], LEDGER, *arguments[1:], '--budget-bytes', budget, *cursor)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertLessEqual(len(result.stdout.encode('utf-8')), budget)
+                    following = json.loads(result.stdout)['next_cursor']
+                    cursor = ('--cursor', following) if following else None
 
     def test_code_is_read_only_when_a_repository_is_named(self):
         with tempfile.TemporaryDirectory(prefix='axiomspec-repo-') as directory:

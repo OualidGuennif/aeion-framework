@@ -15,11 +15,24 @@ STYLES = {'Goal': 'fill:#ede9fe,stroke:#6f42c1,color:#1e1b4b', 'Requirement': 'f
           'Other': 'fill:#fef3c7,stroke:#b45309,color:#451a03'}
 
 
-def label(text, width=60):
-    """Text inside a Mermaid quoted label: one line, no markup, no quote, no %% that would open a comment."""
+# In an unquoted label `;` ends the statement, so only the entity codes of Mermaid may hold one, and `:` is a separator.
+UNQUOTED = str.maketrans({';': '#59;', '&': '#amp;', '<': '#lt;', '>': '#gt;', '"': '#quot;', '`': "'", ':': ' '})
+
+
+def clip(text, width=60):
+    """One line of at most `width` characters, cut before any escape so that no entity is cut in two."""
     text = ' '.join(str(text).split())
-    text = text if len(text) <= width else text[:width - 1].rstrip() + '…'
-    return html.escape(text, quote=True).replace('&quot;', '#quot;').replace('&#x27;', "'").replace('`', "'").replace('%%', '% %')
+    return text if len(text) <= width else text[:width - 1].rstrip() + '…'
+
+
+def label(text):
+    """Text inside a Mermaid quoted label: one line, no markup, no quote, no %% that would open a comment."""
+    return html.escape(clip(text), quote=True).replace('&quot;', '#quot;').replace('&#x27;', "'").replace('`', "'").replace('%%', '% %')
+
+
+def event_label(text):
+    """The same for the label of a transition, which Mermaid reads without quotes."""
+    return clip(text).translate(UNQUOTED).replace('%%', '% %')
 
 
 def name(object_id):
@@ -107,7 +120,7 @@ def states(spec, only=None):
         lines.append(f"    [*] --> {key[data['initial']]}")
         for step in data['transitions']:
             guard = f" [{step['guard_id']}]" if step['guard_id'] else ''
-            lines.append(f"    {key[step['from']]} --> {key[step['to']]}: {label(step['event']).replace(':', ' ')}{guard}")
+            lines.append(f"    {key[step['from']]} --> {key[step['to']]}: {event_label(step['event'])}{guard}")
         lines += [f"    {key[state['name']]} --> [*]" for state in data['states'] if state['terminal']]
         lines.append('  }')
     return lines

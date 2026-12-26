@@ -41,7 +41,7 @@ Serve AxiomSpec 0.3 releases over HTTP (`/v1/...`) and Streamable HTTP MCP (`/mc
 
 ## Outputs
 
-- Strict JSON answers with `ETag` (`public, max-age=31536000, immutable` for release-only reads addressed by digest; `no-cache` for `current` or code-dependent reads).
+- Strict JSON answers with `ETag` (`public, max-age=31536000, immutable` for release-only reads addressed by digest; `no-cache` for `current` or code-dependent reads; `no-store` for all when `AXIOM_TOKEN` is set).
 - RFC 9457 Problem documents (`application/problem+json`) with stable error `code`:
   - `400 SNAPSHOT_REQUIRED` when `current` is requested on an `organization` service (distinct from `404 NOT_FOUND` for an unknown requirement ID inside a resolved snapshot).
   - `404 NOT_FOUND` for unknown snapshots or unknown node IDs.

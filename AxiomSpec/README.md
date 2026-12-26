@@ -121,7 +121,7 @@ python3 axiom.py verify-store examples --json
 
 `markdown` runs the same checks first, then writes a view of every node, its links, the open decisions and the metadata. The output is the same for the same input. Edit `spec.json` and regenerate the view; the Markdown is not a second source.
 
-`lookup`, `context`, `trace` and `gaps` run the same checks, then print the JSON that the [service](docs/19_SERVICE_INTERFACE.md) answers to the same question: one object, what binds it or all that a change to it touches, the requirements behind a file, and what is missing before a phase. They read code only when you name it with `--repo`, and `--include` and `--exclude` narrow the scan as they do for the service. The last three answer in pages of `--budget-bytes`: give `next_cursor` back with `--cursor`. An unknown ID exits with 4 and `NOT_FOUND`.
+`lookup`, `context`, `trace` and `gaps` run the same checks, then print the JSON that the [service](docs/19_SERVICE_INTERFACE.md) answers to the same question: one object, what binds it or all that a change to it touches, the requirements behind a file, and what is missing before a phase. The JSON is one compact line, within the budget; `python3 -m json.tool` makes it readable. They read code only when you name it with `--repo`, and `--include` and `--exclude` narrow the scan as they do for the service. The last three answer in pages of `--budget-bytes`: give `next_cursor` back with `--cursor`. An unknown ID exits with 4 and `NOT_FOUND`.
 
 `diagram` runs the same checks, then prints a Mermaid diagram. The same specification always gives the same text, and it shows declared links only.
 

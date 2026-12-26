@@ -472,7 +472,7 @@ HTTP and MCP contracts do not change.
   fields. The fields that can be inherited are 4.5% of the ledger without its spaces, scenarios and constraints are 39%,
   and an error in the compiled file has to be traced back to its source. `spec.json` stays the only source.
 
-Fifteen package tests were added. No dependency was added.
+Nineteen package tests were added. No dependency was added.
 
 ## Edition 1.1.11
 

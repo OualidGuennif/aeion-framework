@@ -1,10 +1,10 @@
 # Package validation: pass
 
-Run: 2026-12-26T16:14:52.711531+00:00.
+Run: 2026-12-26T16:31:25.401650+00:00.
 
 **Scope: design package. No product or example-application acceptance is asserted.**
 
-Python 3.15.2; jsonschema 4.26.0; untrusted local runner.
+Python 3.14.4; jsonschema 4.26.0; untrusted local runner.
 
 ## Results
 
@@ -17,7 +17,7 @@ Python 3.15.2; jsonschema 4.26.0; untrusted local runner.
 - `PKG.OPTIONAL_EXTENSIONS` : **pass** — Execution declaration and CROA input fixture valid; 37 unassessed items, 13 unknown findings. No execution authority or CROA conformance.
 - `PKG.QA_SELF_CHECKS` : **pass** — 17 targeted QA parser/evaluator self-checks passed; no full static typing qualification.
 - `PKG.REFERENCES` : **pass** — Selected reference checks passed: 97 nodes, 189 edges. No completeness claim.
-- `PKG.REGRESSION_RECEIPT` : **pass** — 285 test IDs in a current, successful local receipt; inputs/toolchain/output match. Producer remains untrusted.
+- `PKG.REGRESSION_RECEIPT` : **pass** — 287 test IDs in a current, successful local receipt; inputs/toolchain/output match. Producer remains untrusted.
 - `PKG.RELEASE` : **pass** — Reference G14 comparison 1.0.0 -> 1.1.0: 136 changes, required step minor, change risk score 194.250 points. Classification is mechanical, not a compatibility proof.
 - `PKG.RELEASE_STORE` : **pass** — 3 releases of 2 projects verify as one store from their files alone: chain links, approvals and 1 pinned import. No index, log or clock is consulted.
 - `PKG.SCHEMAS` : **pass** — Six schema documents valid under Draft 2020-12; example shape valid.

@@ -258,6 +258,23 @@ class Registry(Case):
                 create_app(service, token=weak)
         self.assertEqual(self.client(service, token='').get('/v1/snapshots').status_code, 200)
 
+    def test_no_cache_keeps_an_answer_that_needed_the_token(self):
+        # RFC 9111, 3.5: `public` lets a shared cache store the answer to an authorized request and give it to anyone.
+        token = 'fictional-token-0123456789'
+        service = Service([self.store], 'organization', read_only=True)
+        guarded, open_to_all = self.client(service, token=token), self.client(service)
+        authorized = {'Authorization': 'Bearer ' + token}
+        for path in (f'/v1/releases/{self.head}', f'/v1/snapshots/{self.head}/index', f'/v1/snapshots/{self.head}/context?ids=REQ-004'):
+            answer, public = guarded.get(path, headers=authorized), open_to_all.get(path)
+            self.assertEqual((answer.status_code, answer.headers['cache-control']), (200, 'no-store'), path)
+            self.assertEqual((public.status_code, public.headers['cache-control']), (200, 'public, max-age=31536000, immutable'), path)
+            self.assertEqual(answer.headers['etag'], public.headers['etag'])
+            again = guarded.get(path, headers=authorized | {'If-None-Match': answer.headers['etag']})
+            self.assertEqual((again.status_code, again.content, again.headers['cache-control']), (304, b'', 'no-store'), path)
+        project = '/v1/projects/' + self.spec['project']['id']
+        self.assertEqual(guarded.get(project, headers=authorized).headers['cache-control'], 'no-store')
+        self.assertEqual(open_to_all.get(project).headers['cache-control'], 'no-cache')
+
 
 class Organization(Case):
     def setUp(self):

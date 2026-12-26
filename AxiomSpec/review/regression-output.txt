@@ -43,6 +43,8 @@ test_two_replicas_merge_by_union (test_approvals_store_parts.ReleaseStore.test_t
 test_a_component_or_a_goal_narrows_the_map (test_diagrams.Diagrams.test_a_component_or_a_goal_narrows_the_map) ... ok
 test_a_goal_that_nothing_satisfies_is_drawn_alone (test_diagrams.Diagrams.test_a_goal_that_nothing_satisfies_is_drawn_alone) ... ok
 test_a_retired_node_is_never_drawn (test_diagrams.Diagrams.test_a_retired_node_is_never_drawn) ... ok
+test_a_transition_label_keeps_its_whole_text (test_diagrams.Diagrams.test_a_transition_label_keeps_its_whole_text)
+In a state diagram `;` ends an unquoted label: the only ones left are those that end an entity code of Mermaid. ... ok
 test_a_view_that_has_nothing_to_draw_says_why (test_diagrams.Diagrams.test_a_view_that_has_nothing_to_draw_says_why) ... ok
 test_more_than_six_of_one_kind_are_counted_and_not_drawn (test_diagrams.Diagrams.test_more_than_six_of_one_kind_are_counted_and_not_drawn) ... ok
 test_only_active_tests_are_counted (test_diagrams.Diagrams.test_only_active_tests_are_counted) ... ok
@@ -57,6 +59,7 @@ test_a_cursor_continues_the_same_question (test_diagrams.LocalReads.test_a_curso
 test_a_question_that_cannot_be_answered_names_its_code (test_diagrams.LocalReads.test_a_question_that_cannot_be_answered_names_its_code) ... ok
 test_code_is_read_only_when_a_repository_is_named (test_diagrams.LocalReads.test_code_is_read_only_when_a_repository_is_named) ... ok
 test_the_four_questions_answer_as_the_service_does (test_diagrams.LocalReads.test_the_four_questions_answer_as_the_service_does) ... ok
+test_what_is_printed_stays_within_the_budget (test_diagrams.LocalReads.test_what_is_printed_stays_within_the_budget) ... ok
 test_a_named_folder_is_always_read_and_output_folders_below_it_are_not (test_fifth_review.AnnotationScan.test_a_named_folder_is_always_read_and_output_folders_below_it_are_not) ... ok
 test_a_path_that_does_not_exist_is_an_error_not_an_empty_scan (test_fifth_review.AnnotationScan.test_a_path_that_does_not_exist_is_an_error_not_an_empty_scan) ... ok
 test_common_spellings_are_read_and_the_token_without_an_id_is_reported (test_fifth_review.AnnotationScan.test_common_spellings_are_read_and_the_token_without_an_id_is_reported) ... ok
@@ -285,6 +288,6 @@ test_every_transition_scenario_states_both_assertions (test_transition_scenarios
 test_one_changed_field_is_a_change (test_transition_scenarios.TransitionObservations.test_one_changed_field_is_a_change) ... ok
 
 ----------------------------------------------------------------------
-Ran 285 tests in 29.279s
+Ran 287 tests in 110.215s
 
 OK
