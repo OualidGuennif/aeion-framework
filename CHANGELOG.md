@@ -10,6 +10,9 @@ edition, which changes only when the package does: each release names the editio
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-27
+
+- Package: AxiomSpec edition 1.2.0.
 - Fixed: the release tool refuses old notes when VERSION was put back, and notes that a code or HTML block could cut short. (#19)
 
 ## [1.3.0] - 2026-12-26
