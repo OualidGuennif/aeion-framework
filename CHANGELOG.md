@@ -10,8 +10,7 @@ edition, which changes only when the package does: each release names the editio
 
 ## [Unreleased]
 
-- Fixed: the release tool refuses to publish old notes when VERSION was put back, and notes with a code or HTML block
-  in or above them, which could cut them short. (#19)
+- Fixed: the release tool refuses old notes when VERSION was put back, and notes that a code or HTML block could cut short. (#19)
 
 ## [1.3.0] - 2026-12-26
 
