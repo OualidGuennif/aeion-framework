@@ -16,6 +16,11 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[2]
 TOOL = REPO / 'tools/release/release'
 HEAD = '# Changelog\n\n## [Unreleased]\n'
+OLD = '\n## [1.1.11] - 2026-10-01\n\n- Old.\n'
+# An example with its headings at the margin, where only Markdown's rules tell them from real ones.
+SHOWN = '## [Unreleased]\n- Added: x.\n'
+EXAMPLES = (f'```text\n{SHOWN}```\n', f'  ```text\n{SHOWN}  ```\n', f'   ~~~~\n~~~\n{SHOWN}~~~~~\n',
+            f'- ```sh\n  x\n  ```\n\n```\n{SHOWN}```\n', f'- Item.\n  ```\n{SHOWN}```\n', f'<!--\n{SHOWN}-->\n')
 
 
 class ReleaseToolTests(unittest.TestCase):
@@ -57,8 +62,8 @@ class ReleaseToolTests(unittest.TestCase):
     def test_refusals_change_nothing(self):
         cases = [('1.2.0\n', HEAD + '\n## [1.2.0] - 2026-10-01\n\n- Old.\n', 'no lines under'),
                  ('v1.2\n', HEAD + '- Fix.\n', 'not MAJOR.MINOR.PATCH'),
-                 # Another release was started and must be finished first.
-                 ('1.2.0\n', HEAD + '- Fix.\n\n## [1.3.0] - 2026-10-01\n\n- Cut.\n', 'the release of 1.3.0 is started'),
+                 # Another version is ahead of VERSION.
+                 ('1.2.0\n', HEAD + '- Fix.\n\n## [1.3.0] - 2026-10-01\n\n- Cut.\n', 'is at 1.3.0 and VERSION at 1.2.0'),
                  ('1.2.0\n', HEAD + '- Fix.\n\n## [1.2.0] - 2026-10-02\n\n- B.\n\n## [1.2.1] - 2026-10-01\n\n- A.\n',
                   'already has a section for 1.2.1')]
         for version, changelog, message in cases:
@@ -73,6 +78,64 @@ class ReleaseToolTests(unittest.TestCase):
         self.assertEqual(self.state(), ('1.2.0\n', HEAD + '- Fix.\n'))
         self.assertEqual(self.release('--notes', '9.9.9').returncode, 1)
 
+    def refused(self, changelog, message, *args):
+        self.write('1.1.11\n', changelog)
+        result = self.release(*(args or ['minor']))
+        self.assertEqual((result.returncode, result.stdout), (1, ''))
+        self.assertTrue(result.stderr.startswith('FAIL '), result.stderr)
+        self.assertIn(message, result.stderr)
+        self.assertEqual(self.state(), ('1.1.11\n', changelog))
+
+    def test_planned_lines_are_never_dropped_for_the_notes_of_an_old_section(self):
+        # VERSION was put back: the section that stands is another release, not this one stopped on the way.
+        self.refused(HEAD + '\n- Planned.\n\n## [1.2.0] - 2026-10-01\n\n- Old notes.\n', 'already has a section for 1.2.0\n')
+
+    def test_a_changelog_that_does_not_match_the_release_is_refused(self):
+        for changelog, message in (
+                (HEAD + '- Fix.\n\n## [1.2.0] - 2026-12-26\n\n- Cut.\n' + OLD, 'already has a section for 1.2.0\n'),
+                (HEAD + '\n## [1.2.0] - 2026-10-01\n\n- Cut.\n' + OLD, 'stopped another day, add --date'),
+                (HEAD + '- Fix.\n' + OLD + '\n## [1.2.0] - 2026-12-26\n\n- Cut.\n', 'already has a section for 1.2.0\n'),
+                (HEAD + '- Fix.\n\n## [1.1.12] - 2026-10-02\n\n- Cut.\n' + OLD, 'is at 1.1.12 and VERSION at 1.1.11'),
+                (HEAD + '\n## [1.1.12] - 2026-12-26\n\n- Cut.\n' + OLD, 'is at 1.1.12 and VERSION at 1.1.11'),
+                ('# Changelog\n' + OLD, "has 0 '## [Unreleased]' lines and needs one\n"),
+                ('# Changelog\n\n## [Unreleased] soon\n\n- Fix.\n' + OLD, "keep '## [Unreleased]' alone on its line"),
+                (HEAD + '- Fix:\n\n  ```\n## x\n  ```\n' + OLD, "'## [Unreleased]' ends inside a code block"),
+                ('```\n' + HEAD + '- Added: x.\n```\n' + OLD, 'line inside a code block')):
+            with self.subTest(changelog=changelog):
+                self.refused(changelog, message)
+
+    def test_a_second_unreleased_line_is_refused_wherever_it_is(self):
+        for example in (*EXAMPLES, SHOWN):
+            for changelog in (f'# Changelog\n\n{example}\n## [Unreleased]\n\n- Real.\n{OLD}',
+                              f'{HEAD}\n- Real:\n\n{example}{OLD}'):
+                with self.subTest(changelog=changelog):
+                    self.refused(changelog, "has 2 '## [Unreleased]' lines")
+
+    def test_notes_that_a_code_block_makes_uncertain_are_refused(self):
+        self.refused(HEAD + '\n## [1.2.0] - 2026-10-01\n\n- Shown:\n\n```\n## x\n```\n\n- Last.\n' + OLD,
+                     "'## [1.2.0] - 2026-10-01' ends inside a code block", '--notes', '1.2.0')
+        # The first section with this number is an example, closed only after another heading.
+        example = '```\n## [1.2.0] - 2026-01-01\n- Shown.\n## [1.1.0] - 2026-01-01\n```\n\n'
+        self.refused(HEAD.replace('## ', example + '## ') + '\n## [1.2.0] - 2026-10-01\n\n- Real.\n',
+                     "'## [1.2.0] - 2026-01-01' line inside a code block", '--notes', '1.2.0')
+
+    def test_an_indented_example_in_a_code_block_is_released_whole(self):
+        lines = '- Fix:\n\n```\n ## x\n```\n\n- Last.\n'
+        self.write('1.1.11\n', HEAD + '\n' + lines + OLD)
+        result = self.release('minor')
+        notes = '- Package: AxiomSpec edition 1.1.11.\n' + lines
+        self.assertEqual((result.returncode, result.stdout), (0, 'Release v1.2.0\n\n' + notes), result.stderr)
+        self.assertEqual(self.state(), ('1.2.0\n', HEAD + '\n## [1.2.0] - 2026-12-26\n\n' + notes + OLD))
+        self.assertEqual(self.release('--notes', '1.2.0').stdout, notes)
+
+    def test_a_release_stopped_another_day_is_finished_with_its_date(self):
+        notes = '- Package: AxiomSpec edition 1.1.11.\n- Fix.\n'
+        changelog = HEAD + '\n## [1.2.0] - 2026-10-01\n\n' + notes + OLD
+        self.refused(changelog, 'add --date with that day')
+        result = self.release('minor', '--date', '2026-10-01')
+        self.assertEqual((result.returncode, result.stdout), (0, 'Release v1.2.0\n\n' + notes), result.stderr)
+        self.assertEqual(self.state(), ('1.2.0\n', changelog))
+
     def test_a_mention_of_the_heading_in_the_introduction_is_not_the_heading(self):
         intro = '# Changelog\n\nEach change adds a line under `## [Unreleased]`, then ## [9.9.9] and\n### [Unreleased] stay text.\n\n'
         self.write('1.1.11\n', intro + '## [Unreleased]\n\n- Fix.\n\n## [1.1.11] - 2026-12-25\n\n- Old.\n')
@@ -81,9 +144,9 @@ class ReleaseToolTests(unittest.TestCase):
                                         '- Package: AxiomSpec edition 1.1.11.\n- Fix.\n\n## [1.1.11] - 2026-12-25\n\n- Old.\n'))
         # Only the mention: there is no section to release.
         self.write('1.1.11\n', intro + '## [1.1.11] - 2026-12-25\n\n- Old.\n')
-        self.assertIn('no lines under', self.release('patch').stderr)
+        self.assertIn("has 0 '## [Unreleased]' lines", self.release('patch').stderr)
         self.write('1.1.11\n', HEAD + '- A.\n\n## [Unreleased]\n\n- B.\n')
-        self.assertIn('2 ## [Unreleased] headings', self.release('patch').stderr)
+        self.assertIn("has 2 '## [Unreleased]' lines", self.release('patch').stderr)
         self.assertEqual((self.root / 'VERSION').read_text(), '1.1.11\n')
 
     def test_a_release_stopped_anywhere_is_finished_by_the_same_command(self):
@@ -132,10 +195,11 @@ class ReleaseToolTests(unittest.TestCase):
                 self.assertEqual(run()[:2], (0, message))
                 self.assertEqual(self.state(), after)
         self.assertEqual(seen, {before, half})
-        # A line added in between waits for the next release.
-        self.write(before[0], after[1].replace(HEAD, HEAD + '\n- Later.\n'))
-        self.assertEqual(run()[:2], (0, message))
-        self.assertIn('## [Unreleased]\n\n- Later.\n', self.state()[1])
+        # A line added in between looks like a VERSION that was put back: refused, nothing is lost.
+        later = (before[0], after[1].replace(HEAD, HEAD + '\n- Later.\n'))
+        self.write(*later)
+        self.assertEqual(run()[:2], (1, ''))
+        self.assertEqual(self.state(), later)
 
     def test_this_repository_can_publish_its_current_version(self):
         version = (REPO / 'VERSION').read_text().strip()
