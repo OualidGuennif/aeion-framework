@@ -40,6 +40,11 @@ jobs:
         run: python3 qa/run_checks.py
       - name: Check the README and the playbooks
         run: python3 tools/check_repo.py
+      - name: Check the knowledge, the links and the hooks
+        run: |
+          python3 tools/knowledge/knowledge-check
+          python3 tools/knowledge/doc-links
+          python3 .claude/hooks/test_hooks.py
       # Each operation of the service contract, over HTTP, MCP and a listening port.
       - name: Test the reference service against its contract
         run: python3 -m unittest discover -s server/tests
