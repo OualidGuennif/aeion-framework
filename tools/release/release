@@ -4,10 +4,12 @@
     tools/release/release minor            bump VERSION, date the Unreleased lines, print the release PR body
     tools/release/release --notes 1.1.11   print one version's section (the GitHub release notes)
 
-It writes CHANGELOG.md, then VERSION, each in one step. Interrupted between the two, the same command
-finishes the release: there is nothing to undo. The AxiomSpec edition belongs to the change that modifies the
-package (AGENTS.md, rule 2): the release names it and never changes it. The tag and the GitHub release
-come after the release pull request merges."""
+A '## ' line is a heading. A code or HTML block could make it an example, so a line that may open one, in the
+section or anywhere above it, is refused even when nothing would be cut. A refusal changes nothing.
+It prepares .VERSION.next, replaces CHANGELOG.md, then renames .VERSION.next to VERSION, each in one step. Stopped
+on the way, the same command finishes the release, on any day: there is nothing to undo.
+The AxiomSpec edition belongs to the change that modifies the package (AGENTS.md, rule 2): the release names
+it and never changes it. The tag and the GitHub release come after the release pull request merges."""
 import argparse
 import contextlib
 import datetime
@@ -22,6 +24,9 @@ SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 UNRELEASED = "## [Unreleased]"
 EDITION_FILE = "AxiomSpec/qa/run_checks.py"
 EDITION = re.compile(r"^EDITION = '(\d+\.\d+\.\d+)'$", re.M)
+# A line that could open a code or HTML block at the margin, where a '## ' line is no longer a heading.
+# Lists and quotes end at such a line, so what is inside them does not matter.
+OPENER = re.compile(r"^ {0,3}(?:`{3,}[^`\n]*$|~{3}|<)", re.M)
 
 
 def bump(version, part):
@@ -34,7 +39,7 @@ def bump(version, part):
 
 
 def sections(changelog):
-    """[(heading line, start, end)] of each '## ' heading at the start of a line; a mention in a sentence is none."""
+    """[(heading line, start, end)] of each line that starts with '## '; one named in a sentence is text."""
     found = list(re.finditer(r"^## .*$", changelog, re.M))
     ends = [match.start() for match in found[1:]] + [len(changelog)]
     return [(match.group().rstrip(), match.start(), end) for match, end in zip(found, ends)]
@@ -43,18 +48,33 @@ def sections(changelog):
 def body(changelog, part):
     """The lines under one heading, up to the next one."""
     heading, start, end = part
+    if opener := OPENER.search(changelog[:end]):
+        line = changelog.count("\n", 0, opener.start()) + 1
+        raise ValueError(f"CHANGELOG.md line {line} may open a code or HTML block, so where '{heading}' starts or ends is "
+                         "uncertain; a release line is one sentence, an example goes in the pull request")
     return changelog[start + len(changelog[start:end].split("\n", 1)[0]):end].strip("\n")
 
 
-def replace_whole(path, text):
-    """Replace a file in one step: at any moment it holds all of its old content or all of the new one."""
+def only_section(changelog, heading):
+    """The section with this heading. A second such line, even in an example, could be the real one: neither is cut."""
+    found = [part for part in sections(changelog) if part[0].startswith(heading)]
+    if len(found) != 1:
+        hint = "; indent an example by one space" if found else ""
+        raise ValueError(f"CHANGELOG.md has {len(found)} '{heading}' lines and needs one{hint}")
+    if found[0][0] != heading:
+        raise ValueError(f"CHANGELOG.md has '{found[0][0]}'; keep '{heading}' alone on its line")
+    return found[0]
+
+
+def replace_whole(path, text, like):
+    """Replace a file in one step, with the mode of `like`: at any moment it holds all of its old content or all of the new one."""
     descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
             stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())
-        os.chmod(name, path.stat().st_mode & 0o777)
+        os.chmod(name, like.stat().st_mode & 0o777)
         os.replace(name, path)
     except OSError:
         with contextlib.suppress(OSError):  # a leftover temporary file is harmless
@@ -71,10 +91,10 @@ def fail(message):
     return 1
 
 
-def finish(version_file, version, notes):
+def finish(next_file, version_file, version, notes):
     """The last step of a release, and the only one left when an earlier run stopped before it."""
     try:
-        replace_whole(version_file, version + "\n")
+        os.replace(next_file, version_file)
     except OSError as error:
         return fail(f"CHANGELOG.md is ready but VERSION could not be written: {error.strerror}; run the same command again to finish")
     # The release pull request body.
@@ -82,7 +102,7 @@ def finish(version_file, version, notes):
     return 0
 
 
-def main(argv):
+def run(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("part", nargs="?", choices=["major", "minor", "patch"])
     parser.add_argument("--notes", metavar="VERSION")
@@ -90,7 +110,7 @@ def main(argv):
     parser.add_argument("--root", help="repository root (tests)")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve() if args.root else ROOT
-    version_file, changelog_file = root / "VERSION", root / "CHANGELOG.md"
+    version_file, changelog_file, next_file = root / "VERSION", root / "CHANGELOG.md", root / ".VERSION.next"
     if not version_file.is_file() or not changelog_file.is_file():
         return fail("VERSION and CHANGELOG.md must both exist at the repository root")
     changelog = changelog_file.read_text(encoding="utf-8")
@@ -112,18 +132,19 @@ def main(argv):
         return fail(f"VERSION holds '{current}', not MAJOR.MINOR.PATCH")
     version = bump(current, args.part)
     cut = [(match.group(1), part) for part in parts if (match := re.match(r"## \[(\d+\.\d+\.\d+)\]", part[0]))]
-    if cut and number(cut[0][0]) > number(current):
-        # A release stopped after CHANGELOG.md: its section is complete, only VERSION is missing.
-        started, part = cut[0]
-        if started != version:
-            return fail(f"the release of {started} is started in CHANGELOG.md and VERSION is still {current}; finish it before {version}")
-        return finish(version_file, version, body(changelog, part))
+    unreleased = only_section(changelog, UNRELEASED)
+    planned = body(changelog, unreleased).lstrip()
+    prepared = next_file.is_file() and next_file.read_text(encoding="utf-8") == version + "\n"
+    if prepared and cut and cut[0][0] == version:
+        # Stopped after CHANGELOG.md: only the rename is left. A release that ended has no .VERSION.next, the rename moved it.
+        return finish(next_file, version_file, version, body(changelog, cut[0][1]))
+    # A version already in the changelog (a reverted or repeated run) is never cut twice.
     if any(name == version for name, _ in cut):
-        return fail(f"CHANGELOG.md already has a section for {version}")
-    unreleased = [part for part in parts if part[0] == UNRELEASED]
-    if len(unreleased) > 1:
-        return fail(f"CHANGELOG.md has {len(unreleased)} {UNRELEASED} headings; keep one")
-    if not unreleased or not body(changelog, unreleased[0]).strip():
+        return fail(f"CHANGELOG.md already has a section for {version} and VERSION is at {current}; "
+                    "restore the one of the two files that was changed, then run again")
+    if cut and number(cut[0][0]) > number(current):
+        return fail(f"CHANGELOG.md is at {cut[0][0]} and VERSION at {current}; make them agree first")
+    if not planned:
         return fail(f"CHANGELOG.md has no lines under {UNRELEASED}; add what changed first")
     edition_file = root / EDITION_FILE
     edition = EDITION.search(edition_file.read_text(encoding="utf-8")) if edition_file.is_file() else None
@@ -131,15 +152,25 @@ def main(argv):
         return fail(f"{EDITION_FILE} does not state the package EDITION")
 
     # Unreleased stays as an empty heading; its lines move under the new version, older ones follow.
-    _, start, end = unreleased[0]
-    notes = f"- Package: AxiomSpec edition {edition.group(1)}.\n{body(changelog, unreleased[0]).lstrip()}"
+    _, start, end = unreleased
+    notes = f"- Package: AxiomSpec edition {edition.group(1)}.\n{planned}"
     rest = changelog[end:]
     dated = f"{UNRELEASED}\n\n## [{version}] - {args.date}\n\n{notes}\n" + (f"\n{rest}" if rest else "")
     try:
-        replace_whole(changelog_file, changelog[:start] + dated)
+        replace_whole(next_file, version + "\n", like=version_file)
+        replace_whole(changelog_file, changelog[:start] + dated, like=changelog_file)
     except OSError as error:
-        return fail(f"nothing changed, CHANGELOG.md could not be written: {error.strerror}")
-    return finish(version_file, version, notes)
+        with contextlib.suppress(OSError):  # without its section in CHANGELOG.md, a leftover one is overwritten
+            os.unlink(next_file)
+        return fail(f"nothing changed, the release could not be written: {error.strerror}")
+    return finish(next_file, version_file, version, notes)
+
+
+def main(argv):
+    try:
+        return run(argv)
+    except ValueError as error:
+        return fail(str(error))
 
 
 if __name__ == "__main__":
