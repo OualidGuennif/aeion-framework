@@ -4,9 +4,10 @@
     tools/release/release minor            bump VERSION, date the Unreleased lines, print the release PR body
     tools/release/release --notes 1.1.11   print one version's section (the GitHub release notes)
 
-A '## ' line is a heading; when an example or a code block makes that uncertain, the tool refuses and
-changes nothing. It writes CHANGELOG.md, then VERSION, each in one step. Interrupted between the two, the
-same command (another day, add --date with the day it stopped) finishes the release: there is nothing to undo.
+A '## ' line is a heading. A code or HTML block could make it an example, so a line that may open one, in the
+section or anywhere above it, is refused even when nothing would be cut. A refusal changes nothing.
+It writes CHANGELOG.md, then VERSION, each in one step. Interrupted between the two, the same command
+(another day, add --date with the day it stopped) finishes the release: there is nothing to undo.
 The AxiomSpec edition belongs to the change that modifies the package (AGENTS.md, rule 2): the release names
 it and never changes it. The tag and the GitHub release come after the release pull request merges."""
 import argparse
@@ -23,8 +24,9 @@ SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 UNRELEASED = "## [Unreleased]"
 EDITION_FILE = "AxiomSpec/qa/run_checks.py"
 EDITION = re.compile(r"^EDITION = '(\d+\.\d+\.\d+)'$", re.M)
-# A line that opens or closes a code block, in a list or a quote too.
-FENCE = re.compile(r"^(?:[ \t>]|[-*+][ \t]|\d+[.)][ \t])*(?:`{3,}[^`\n]*|~{3,}.*)$", re.M)
+# A line that could open a code or HTML block at the margin, where a '## ' line is no longer a heading.
+# Lists and quotes end at such a line, so what is inside them does not matter.
+OPENER = re.compile(r"^ {0,3}(?:`{3,}[^`\n]*$|~{3}|<)", re.M)
 
 
 def bump(version, part):
@@ -46,10 +48,10 @@ def sections(changelog):
 def body(changelog, part):
     """The lines under one heading, up to the next one."""
     heading, start, end = part
-    if len(FENCE.findall(changelog[:start])) % 2:
-        raise ValueError(f"CHANGELOG.md has its '{heading}' line inside a code block; close the block above it")
-    if len(FENCE.findall(changelog[start:end])) % 2:
-        raise ValueError(f"'{heading}' ends inside a code block; close it, or indent its '## ' line by one space")
+    if opener := OPENER.search(changelog[:end]):
+        line = changelog.count("\n", 0, opener.start()) + 1
+        raise ValueError(f"CHANGELOG.md line {line} may open a code or HTML block, so where '{heading}' starts or ends is "
+                         "uncertain; a release line is one sentence, an example goes in the pull request")
     return changelog[start + len(changelog[start:end].split("\n", 1)[0]):end].strip("\n")
 
 
@@ -133,7 +135,8 @@ def run(argv):
     unreleased = only_section(changelog, UNRELEASED)
     planned, heading = body(changelog, unreleased).lstrip(), f"## [{version}] - {args.date}"
     if not planned and cut and cut[0][1][0] == heading:
-        # What this same command leaves when it stops after CHANGELOG.md: only VERSION is missing.
+        # What this same command leaves when it stops after CHANGELOG.md: only VERSION is missing. A VERSION put back
+        # the same day leaves the same two files: nothing tells them apart, and finishing gives the same release again.
         return finish(version_file, version, body(changelog, cut[0][1]))
     # A version already in the changelog (a reverted or repeated run) is never cut twice.
     if any(name == version for name, _ in cut):

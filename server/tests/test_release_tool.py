@@ -21,6 +21,8 @@ OLD = '\n## [1.1.11] - 2026-10-01\n\n- Old.\n'
 SHOWN = '## [Unreleased]\n- Added: x.\n'
 EXAMPLES = (f'```text\n{SHOWN}```\n', f'  ```text\n{SHOWN}  ```\n', f'   ~~~~\n~~~\n{SHOWN}~~~~~\n',
             f'- ```sh\n  x\n  ```\n\n```\n{SHOWN}```\n', f'- Item.\n  ```\n{SHOWN}```\n', f'<!--\n{SHOWN}-->\n')
+# Code and HTML blocks that hold a '## ' line and look closed before it when fences are only counted.
+BLOCKS = ('~~~~\n~~~\n## x\n~~~~\n', '```\n```text\n## x\n```\n', '```\n    ```\n## x\n```\n', '<!--\n## x\n-->\n')
 
 
 class ReleaseToolTests(unittest.TestCase):
@@ -99,8 +101,8 @@ class ReleaseToolTests(unittest.TestCase):
                 (HEAD + '\n## [1.1.12] - 2026-12-26\n\n- Cut.\n' + OLD, 'is at 1.1.12 and VERSION at 1.1.11'),
                 ('# Changelog\n' + OLD, "has 0 '## [Unreleased]' lines and needs one\n"),
                 ('# Changelog\n\n## [Unreleased] soon\n\n- Fix.\n' + OLD, "keep '## [Unreleased]' alone on its line"),
-                (HEAD + '- Fix:\n\n  ```\n## x\n  ```\n' + OLD, "'## [Unreleased]' ends inside a code block"),
-                ('```\n' + HEAD + '- Added: x.\n```\n' + OLD, 'line inside a code block')):
+                (HEAD + '- Fix:\n\n  ```\n## x\n  ```\n' + OLD, "line 6 may open a code or HTML block, so where '## [Unreleased]' starts"),
+                ('```\n' + HEAD + '- Added: x.\n```\n' + OLD, 'line 1 may open a code or HTML block')):
             with self.subTest(changelog=changelog):
                 self.refused(changelog, message)
 
@@ -113,20 +115,39 @@ class ReleaseToolTests(unittest.TestCase):
 
     def test_notes_that_a_code_block_makes_uncertain_are_refused(self):
         self.refused(HEAD + '\n## [1.2.0] - 2026-10-01\n\n- Shown:\n\n```\n## x\n```\n\n- Last.\n' + OLD,
-                     "'## [1.2.0] - 2026-10-01' ends inside a code block", '--notes', '1.2.0')
+                     "line 9 may open a code or HTML block, so where '## [1.2.0] - 2026-10-01' starts", '--notes', '1.2.0')
         # The first section with this number is an example, closed only after another heading.
         example = '```\n## [1.2.0] - 2026-01-01\n- Shown.\n## [1.1.0] - 2026-01-01\n```\n\n'
         self.refused(HEAD.replace('## ', example + '## ') + '\n## [1.2.0] - 2026-10-01\n\n- Real.\n',
-                     "'## [1.2.0] - 2026-01-01' line inside a code block", '--notes', '1.2.0')
+                     "line 3 may open a code or HTML block, so where '## [1.2.0] - 2026-01-01' starts", '--notes', '1.2.0')
 
-    def test_an_indented_example_in_a_code_block_is_released_whole(self):
-        lines = '- Fix:\n\n```\n ## x\n```\n\n- Last.\n'
-        self.write('1.1.11\n', HEAD + '\n' + lines + OLD)
-        result = self.release('minor')
+    def test_a_section_with_a_code_or_html_block_is_refused(self):
+        # The last two have no '## ' line at the margin: refused as well, the tool does not parse Markdown.
+        for block in (*BLOCKS, '```\n ## x\n```\n', '```\nx\n```\n'):
+            with self.subTest(block=block):
+                self.refused(HEAD + '\n' + block + '\n- Last.\n' + OLD, 'line 5 may open a code or HTML block')
+                self.refused(HEAD + '\n## [1.2.0] - 2026-10-01\n\n' + block + '\n- Last.\n' + OLD,
+                             'line 7 may open a code or HTML block', '--notes', '1.2.0')
+
+    def test_text_that_opens_no_block_and_blocks_of_older_sections_are_released(self):
+        lines = '- Fix: a wrapped\n  line, then\n```x``` in the text.\n'
         notes = '- Package: AxiomSpec edition 1.1.11.\n' + lines
-        self.assertEqual((result.returncode, result.stdout), (0, 'Release v1.2.0\n\n' + notes), result.stderr)
-        self.assertEqual(self.state(), ('1.2.0\n', HEAD + '\n## [1.2.0] - 2026-12-26\n\n' + notes + OLD))
-        self.assertEqual(self.release('--notes', '1.2.0').stdout, notes)
+        for block in BLOCKS:
+            with self.subTest(block=block):
+                old = OLD + '\n' + block
+                self.write('1.1.11\n', HEAD + '\n' + lines + old)
+                result = self.release('minor')
+                self.assertEqual((result.returncode, result.stdout), (0, 'Release v1.2.0\n\n' + notes), result.stderr)
+                self.assertEqual(self.state(), ('1.2.0\n', HEAD + '\n## [1.2.0] - 2026-12-26\n\n' + notes + old))
+                self.assertEqual(self.release('--notes', '1.2.0').stdout, notes)
+
+    def test_a_version_put_back_the_same_day_gives_the_same_release_again(self):
+        self.write('1.1.11\n', HEAD + '\n- Fix.\n' + OLD)
+        first, after = self.release('minor'), self.state()
+        self.assertEqual((first.returncode, after[0]), (0, '1.2.0\n'), first.stderr)
+        self.write('1.1.11\n', after[1])
+        again = self.release('minor')
+        self.assertEqual((again.returncode, again.stdout, self.state()), (0, first.stdout, after), again.stderr)
 
     def test_a_release_stopped_another_day_is_finished_with_its_date(self):
         notes = '- Package: AxiomSpec edition 1.1.11.\n- Fix.\n'
