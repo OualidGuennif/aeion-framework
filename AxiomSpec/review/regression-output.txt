@@ -243,6 +243,8 @@ test_an_excluded_path_wins_over_whatever_names_it (test_sixth_review.Scan.test_a
 test_an_id_of_the_release_left_on_the_line_is_reported (test_sixth_review.Scan.test_an_id_of_the_release_left_on_the_line_is_reported) ... ok
 test_a_part_that_is_a_link_is_refused (test_sixth_review.Store.test_a_part_that_is_a_link_is_refused) ... ok
 test_the_listing_is_what_the_store_reads_and_nothing_else (test_sixth_review.Store.test_the_listing_is_what_the_store_reads_and_nothing_else) ... ok
+test_a_dependency_cycle_names_the_rules_of_the_cycle_only (test_spec_tools.SpecTools.test_a_dependency_cycle_names_the_rules_of_the_cycle_only) ... ok
+test_a_reference_fault_names_its_object (test_spec_tools.SpecTools.test_a_reference_fault_names_its_object) ... ok
 test_check_is_read_only_and_works_from_another_directory (test_spec_tools.SpecTools.test_check_is_read_only_and_works_from_another_directory) ... ok
 test_compare_failed_checks_and_invalid_inputs_do_not_create_reports (test_spec_tools.SpecTools.test_compare_failed_checks_and_invalid_inputs_do_not_create_reports) ... ok
 test_compare_reuses_g14_and_accepts_parts_from_another_directory (test_spec_tools.SpecTools.test_compare_reuses_g14_and_accepts_parts_from_another_directory) ... ok
@@ -254,6 +256,9 @@ test_invalid_json_has_a_machine_readable_error (test_spec_tools.SpecTools.test_i
 test_malformed_environment_keyword_shapes_are_controlled_failures (test_spec_tools.SpecTools.test_malformed_environment_keyword_shapes_are_controlled_failures) ... ok
 test_malformed_parts_keep_machine_readable_errors (test_spec_tools.SpecTools.test_malformed_parts_keep_machine_readable_errors) ... ok
 test_markdown_covers_the_model_and_uses_resolving_internal_links (test_spec_tools.SpecTools.test_markdown_covers_the_model_and_uses_resolving_internal_links) ... ok
+test_new_refuses_a_list_it_would_have_to_guess (test_spec_tools.SpecTools.test_new_refuses_a_list_it_would_have_to_guess) ... ok
+test_new_turns_each_sentence_into_a_requirement (test_spec_tools.SpecTools.test_new_turns_each_sentence_into_a_requirement) ... ok
+test_new_writes_the_file_and_its_lock_and_preserves_what_exists (test_spec_tools.SpecTools.test_new_writes_the_file_and_its_lock_and_preserves_what_exists) ... ok
 test_output_never_overwrites_the_spec_or_an_existing_file (test_spec_tools.SpecTools.test_output_never_overwrites_the_spec_or_an_existing_file) ... ok
 test_parts_are_checked_and_rendered_like_the_single_file (test_spec_tools.SpecTools.test_parts_are_checked_and_rendered_like_the_single_file) ... ok
 test_schema_and_reference_errors_are_distinct (test_spec_tools.SpecTools.test_schema_and_reference_errors_are_distinct) ... ok
@@ -288,6 +293,6 @@ test_every_transition_scenario_states_both_assertions (test_transition_scenarios
 test_one_changed_field_is_a_change (test_transition_scenarios.TransitionObservations.test_one_changed_field_is_a_change) ... ok
 
 ----------------------------------------------------------------------
-Ran 287 tests in 110.215s
+Ran 292 tests in 39.255s
 
 OK

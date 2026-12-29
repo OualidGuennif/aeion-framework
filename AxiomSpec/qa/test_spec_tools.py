@@ -16,6 +16,20 @@ import run_checks  # noqa: E402
 import spec_parts  # noqa: E402
 import release_diff  # noqa: E402
 import release_store  # noqa: E402
+import rule_list  # noqa: E402
+
+RULES = """# Shop
+
+Sells lamps.
+
+1. A paid order is never deleted. The accounts need it
+   for ten years.
+2. The discounts of one order never add up to more than 30 percent.
+
+## Privacy
+
+4. The log names a customer by number, never by "name" or é-mail.
+"""
 
 
 class SpecTools(unittest.TestCase):
@@ -247,6 +261,99 @@ class SpecTools(unittest.TestCase):
         result = self.run_cli('verify-store', self.root / 'empty')
         self.assertEqual(result.returncode, 3)
         self.assertIn('No release file was found under the given paths.', result.stdout)
+
+    def test_new_turns_each_sentence_into_a_requirement(self):
+        spec = rule_list.specification(RULES.encode(), 'rules.md')
+        self.assertEqual(axiom.check(spec)['status'], 'pass')
+        self.assertEqual(spec['project']['name'], 'Shop')
+        self.assertEqual(spec['project']['description'], 'Sells lamps.')
+        requirements = {node['id']: node for node in spec['nodes'] if node['kind'] == 'Requirement'}
+        # The number of a rule is its ID; every word of it is kept, over a line break too.
+        self.assertEqual(list(requirements), ['REQ-001', 'REQ-002', 'REQ-004'])
+        self.assertEqual(requirements['REQ-001']['title'], 'A paid order is never deleted')
+        self.assertEqual(axiom.statement(requirements['REQ-001']),
+                         'The Shop shall always keep this rule: A paid order is never deleted. The accounts need it for ten years.')
+        self.assertIn('"name" or é-mail', axiom.statement(requirements['REQ-004']))
+        self.assertEqual({node['data']['risk'] for node in requirements.values()}, {'critical'})
+        self.assertEqual({(edge['from'], edge['to']) for edge in spec['edges']}, {(rule, 'GOAL-001') for rule in requirements})
+        self.assertEqual(spec['sources'][0]['capture_sha256'], qa.digest(RULES.encode()))
+        # The same list always gives the same file, and one rule is enough.
+        self.assertEqual(spec, rule_list.specification(RULES.encode(), 'rules.md'))
+        single = rule_list.specification(b'# Shop\n- One rule.\n', 'rules.md')
+        self.assertEqual((axiom.check(single)['status'], len(single['nodes'])), ('pass', 2))
+        # A long first sentence is cut in the title only.
+        long = rule_list.specification(f'# Shop\n- {"word " * 100}end.\n'.encode(), 'rules.md')
+        self.assertEqual(axiom.check(long)['status'], 'pass')
+        self.assertIn('end.', axiom.statement(long['nodes'][1]))
+        # What a file from another machine or a longer document holds: a byte order mark, Windows line ends, a separation.
+        for source in (RULES.encode('utf-8-sig'), RULES.replace('\n', '\r\n').encode(), RULES.replace('## Privacy', '---').encode()):
+            other = rule_list.specification(source, 'rules.md')
+            self.assertEqual((other['nodes'], other['project']), (spec['nodes'], spec['project']))
+            self.assertEqual(other['sources'][0]['capture_sha256'], qa.digest(source))
+        for rule, title in (('Keep old formats, e.g. PDF. Always.', 'Keep old formats, e.g. PDF'), ('Rule No. 5 holds.', 'Rule No. 5 holds'),
+                            ('... then stop.', '... then stop'), ('**Never** below 3.14. *Ever.*', '**Never** below 3.14. *Ever.*')):
+            self.assertEqual(rule_list.title(rule), title)
+
+    def test_new_refuses_a_list_it_would_have_to_guess(self):
+        for text, reason in (('- A rule.\n', 'name of the project'), ('# Shop\n\nNothing here.\n', 'holds no rule'), ('', 'name of the project'),
+                             ('# Shop\n- A rule.\n\nA stray sentence.\n', 'line 4 is neither a rule'),
+                             ('# Shop\n1. A.\n1. B.\n', 'lines 2 and 3 are both rule 1'),
+                             ('# Shop\n1. A.\n- B.\n', 'line 3: number every rule, or none'),
+                             ('# Shop\n- A.\n2. B.\n', 'line 3: number every rule, or none'),
+                             ('# Shop\n- A refund needs approval:\n  - by a manager\n', 'line 3 is a point inside a rule'),
+                             *((f'# Shop\n- A.\n{line}\n', 'line 3 is unclear') for line in (
+                                 '• B.', '– B.', '-B.', 'a) B.', '(2) B.', '2.B.', '| B |', '> B', '```', '-', '*', '===')),
+                             ('# Shop\n• B.\n- A.\n', 'line 2 is unclear')):
+            with self.subTest(text), self.assertRaisesRegex(ValueError, reason):
+                rule_list.specification(text.encode(), 'rules.md')
+
+    def test_new_writes_the_file_and_its_lock_and_preserves_what_exists(self):
+        (self.root / 'rules.md').write_text(RULES, encoding='utf-8')
+        printed = self.run_cli('new', 'rules.md')
+        self.assertEqual((printed.returncode, printed.stderr), (0, ''))
+        result = self.run_cli('new', 'rules.md', '--output', 'made/spec.json', '--lock', 'axiom.lock.json', '--project-id', 'PROJECT-007')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('REQ-004', result.stdout)
+        made = (self.root / 'made/spec.json').read_bytes()
+        spec, lock = json.loads(made), json.loads((self.root / 'axiom.lock.json').read_text())
+        self.assertEqual(lock, dict(project_id='PROJECT-007', version='1.0.0', spec_path='made/spec.json',
+                                    spec_sha256=qa.digest(qa.canonical(spec))))
+        self.assertEqual(json.loads(printed.stdout)['nodes'], spec['nodes'])
+        self.assertEqual(spec['sources'][0]['locator'], 'rules.md')
+        self.assertEqual(self.run_cli('check', 'made/spec.json').returncode, 0)
+        # Neither file is written when one of them exists.
+        for arguments in (('--output', 'made/spec.json'), ('--output', 'other.json', '--lock', 'axiom.lock.json')):
+            result = self.run_cli('new', 'rules.md', *arguments)
+            self.assertEqual(result.returncode, 4)
+            self.assertIn('exists and is kept as it is', result.stderr)
+        result = self.run_cli('new', 'rules.md', '--output', 'same.json', '--lock', './same.json')
+        self.assertEqual((result.returncode, (self.root / 'same.json').exists()), (4, False))
+        self.assertFalse((self.root / 'other.json').exists())
+        self.assertEqual((self.root / 'made/spec.json').read_bytes(), made)
+        self.assertEqual(self.run_cli('new', 'rules.md', '--lock', 'x.json').returncode, 2)
+        # A folder of the author's machine never enters the file.
+        for path in (self.root / 'rules.md', f'../{self.root.name}/rules.md'):
+            self.assertEqual(json.loads(self.run_cli('new', path).stdout)['sources'][0]['locator'], 'rules.md')
+
+    def test_a_reference_fault_names_its_object(self):
+        spec = copy.deepcopy(self.spec)
+        edge = spec['edges'][0]
+        edge['to'] = 'REQ-999'
+        spec['nodes'][0]['owner'] = 'ACTOR-999'
+        report = axiom.check(spec)
+        self.assertIn(dict(code='UNKNOWN_TARGET', subject=edge['id']), report['reference_faults'])
+        self.assertIn(dict(code='UNKNOWN_ACTOR', subject=spec['nodes'][0]['id']), report['reference_faults'])
+        self.assertEqual(report['reference_errors'], sorted({fault['code'] for fault in report['reference_faults']}))
+        self.path.write_bytes(qa.canonical(spec))
+        self.assertIn(f"{edge['id']}: UNKNOWN_TARGET\n", self.run_cli('check', self.path).stdout)
+
+    def test_a_dependency_cycle_names_the_rules_of_the_cycle_only(self):
+        spec = rule_list.specification(b'# Shop\n- A.\n- B.\n- C.\n- D.\n', 'rules.md')
+        for number, (start, end) in enumerate((('REQ-001', 'REQ-002'), ('REQ-002', 'REQ-003'), ('REQ-003', 'REQ-002'), ('REQ-003', 'REQ-004')), 90):
+            spec['edges'].append({'id': f'EDGE-{number:03}', 'from': start, 'relation': 'depends_on', 'to': end, 'origin': 'declared',
+                                  'rationale': 'A link.'})
+        self.assertEqual(axiom.check(spec)['reference_faults'],
+                         [dict(code='DEPENDENCY_CYCLE', subject=rule) for rule in ('REQ-002', 'REQ-003')])
 
     def test_the_cli_is_covered_by_the_regression_input_receipt(self):
         self.assertIn('axiom.py', [row['path'] for row in run_checks.regression_manifest(ROOT)])

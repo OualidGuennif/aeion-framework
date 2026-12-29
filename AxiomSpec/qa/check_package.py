@@ -4,7 +4,7 @@ import ast
 import base64
 import binascii
 import copy
-from collections import deque
+from collections import Counter, deque
 import hashlib
 import json
 import os
@@ -270,14 +270,40 @@ def annotated_leaf(schema, pointer):
 
 
 def reference_errors(spec):
-    """Selected semantic checks for fixtures, not complete G02-G07 qualification."""
-    errors = []
+    """The codes of reference_faults, each once: what a report, a release and the service carry."""
+    return sorted({code for code, _ in reference_faults(spec)})
+
+
+def pruned(links):
+    """What is left of a graph when each node that nothing points to is taken away, again and again."""
+    left, pointed = dict(links), Counter(target for targets in links.values() for target in targets)
+    ready = deque(nid for nid in links if not pointed[nid])
+    while ready:
+        for target in left.pop(ready.popleft()):
+            pointed[target] -= 1
+            if not pointed[target]:
+                ready.append(target)
+    return left
+
+
+def reference_faults(spec):
+    """Selected semantic checks for fixtures, not complete G02-G07 qualification: (code, the ID of the faulty object)."""
+    faults = set()
+
+    def fault(code, subject):
+        faults.add((code, subject))
+
+    def repeated(values):
+        return sorted({value for value in values if values.count(value) > 1})
+
+    project_id = spec['project']['id']
     all_ids = [spec['project']['id']]
     for section in ('actors', 'imports', 'sources', 'environments', 'flags', 'nodes', 'edges', 'bindings', 'context_assets'):
         all_ids.extend(x['id'] for x in spec[section])
     all_ids.extend(x['id'] for x in spec['approval']['keys'])
     if len(all_ids) != len(set(all_ids)):
-        errors.append('DUPLICATE_ID')
+        for duplicate in sorted(object_id for object_id, count in Counter(all_ids).items() if count > 1):
+            fault('DUPLICATE_ID', duplicate)
     nodes = {x['id']: x for x in spec['nodes']}
     actors = {x['id'] for x in spec['actors']}
     sources = {x['id'] for x in spec['sources']}
@@ -288,168 +314,167 @@ def reference_errors(spec):
     release = spec['release']
     for section, prefix in [('actors', 'ACTOR'), ('sources', 'SRC'), ('environments', 'ENV'), ('flags', 'FLAG'),
                             ('edges', 'EDGE'), ('bindings', 'BIND'), ('context_assets', 'ASSET'), ('imports', 'IMP')]:
-        if any(not x['id'].startswith(prefix + '-') for x in spec[section]):
-            errors.append('WRONG_PREFIX')
+        for x in spec[section]:
+            if not x['id'].startswith(prefix + '-'):
+                fault('WRONG_PREFIX', x['id'])
     # AX-M-020: who may approve the next release, with which key and method, and how many per risk band.
     approval = spec['approval']
     actor_types = {x['id']: x['type'] for x in spec['actors']}
-    if any(not key['id'].startswith('KEY-') for key in approval['keys']):
-        errors.append('WRONG_PREFIX')
     material = [key['public_key'] for key in approval['keys']]
-    if len(material) != len(set(material)):
-        errors.append('DUPLICATE_APPROVAL_KEY')
     for key in approval['keys']:
+        if not key['id'].startswith('KEY-'):
+            fault('WRONG_PREFIX', key['id'])
+        if material.count(key['public_key']) > 1:
+            fault('DUPLICATE_APPROVAL_KEY', key['id'])
         if key['actor_id'] not in actors:
-            errors.append('UNKNOWN_ACTOR')
+            fault('UNKNOWN_ACTOR', key['id'])
         elif key['attests'] and actor_types[key['actor_id']] != 'service':
-            errors.append('ATTESTOR_NOT_SERVICE')
+            fault('ATTESTOR_NOT_SERVICE', key['id'])
         if not valid_public_key(key['algorithm'], key['public_key']):
-            errors.append('INVALID_APPROVAL_KEY')
+            fault('INVALID_APPROVAL_KEY', key['id'])
     for band in BANDS:
         if not set(approval['policy'][band]['methods']) <= {key['method'] for key in approval['keys']}:
-            errors.append('UNKNOWN_APPROVAL_METHOD')
+            fault('UNKNOWN_APPROVAL_METHOD', f'approval.policy.{band}')
         elif len(eligible_approvers(spec, band)) < approval['policy'][band]['approvers']:
-            errors.append('UNSATISFIABLE_APPROVAL_POLICY')
+            fault('UNSATISFIABLE_APPROVAL_POLICY', f'approval.policy.{band}')
     # AX-M-021: an import pins one release of another specification; an export is an active public object.
     providers = [item['project_id'] for item in spec['imports']]
-    if spec['project']['id'] in providers:
-        errors.append('SELF_IMPORT')
-    if len(providers) != len(set(providers)):
-        errors.append('DUPLICATE_IMPORT')
     for item in spec['imports']:
+        if item['project_id'] == project_id:
+            fault('SELF_IMPORT', item['id'])
         used = [use['external_id'] for use in item['uses']]
-        if len(used) != len(set(used)):
-            errors.append('DUPLICATE_IMPORT')
+        if providers.count(item['project_id']) > 1 or len(used) != len(set(used)):
+            fault('DUPLICATE_IMPORT', item['id'])
         if any(nodes.get(local, {}).get('status') in (None, 'retired') for use in item['uses'] for local in use['local_ids']):
-            errors.append('UNKNOWN_IMPORT_USER')
+            fault('UNKNOWN_IMPORT_USER', item['id'])
     for exported in spec['exports']:
         node = nodes.get(exported)
         if node is None or node['status'] != 'active' or node['kind'] not in EXPORTABLE:
-            errors.append('INVALID_EXPORT')
-    if not spec['project']['id'].startswith('PROJECT-'):
-        errors.append('WRONG_PREFIX')
+            fault('INVALID_EXPORT', exported)
+    if not project_id.startswith('PROJECT-'):
+        fault('WRONG_PREFIX', project_id)
     for env in spec['environments']:
         try:
             check_environment(env['schema'])
         except (ValueError, KeyError, TypeError, SchemaError):
-            errors.append('INVALID_ENVIRONMENT_SCHEMA')
+            fault('INVALID_ENVIRONMENT_SCHEMA', env['id'])
             continue
         annotated = {}
         for annotation in env['units']:
             if nodes.get(annotation['term_id'], {}).get('kind') != 'Term':
-                errors.append('UNKNOWN_UNIT_TERM')
+                fault('UNKNOWN_UNIT_TERM', env['id'])
             leaf = annotated_leaf(env['schema'], annotation['pointer'])
             if leaf is None or leaf.get('type') != 'integer':
-                errors.append('UNIT_ANNOTATION')
+                fault('UNIT_ANNOTATION', env['id'])
             if annotated.setdefault(annotation['pointer'], annotation['term_id']) != annotation['term_id']:
-                errors.append('UNIT_ANNOTATION')
+                fault('UNIT_ANNOTATION', env['id'])
     active = {n['kind'] for n in spec['nodes'] if n['status'] == 'active'}
     if spec['project']['mode'] == 'product' and not {'Goal', 'Requirement'} <= active:
-        errors.append('EMPTY_BASELINE')
+        fault('EMPTY_BASELINE', project_id)
     if spec['project']['owner'] not in actors:
-        errors.append('UNKNOWN_OWNER')
+        fault('UNKNOWN_OWNER', project_id)
     # AX-M-017: a release names the baseline it succeeds and is exactly one version step after it.
     if release['previous'] is None:
         if release['compatibility']:
-            errors.append('COMPATIBILITY_WITHOUT_BASELINE')
+            fault('COMPATIBILITY_WITHOUT_BASELINE', 'release.compatibility')
     elif version_step(release['previous']['version'], release['version']) is None:
-        errors.append('INVALID_VERSION_STEP')
+        fault('INVALID_VERSION_STEP', 'release.version')
     subjects = [entry['subject_id'] for entry in release['compatibility']]
-    if len(subjects) != len(set(subjects)):
-        errors.append('DUPLICATE_COMPATIBILITY_SUBJECT')
+    for subject in repeated(subjects):
+        fault('DUPLICATE_COMPATIBILITY_SUBJECT', subject)
     for entry in release['compatibility']:
         decision = nodes.get(entry['decision_id'], {})
         if decision.get('kind') != 'Decision' or decision['status'] != 'active' or decision['data']['answer'] is None:
-            errors.append('INVALID_COMPATIBILITY_DECISION')
+            fault('INVALID_COMPATIBILITY_DECISION', entry['subject_id'])
         if entry['classification'] == 'breaking' and entry['migration'] is None:
-            errors.append('MISSING_MIGRATION')
+            fault('MISSING_MIGRATION', entry['subject_id'])
     # AX-M-019: flags are declared once, owned, introduced no later than this release and removed on schedule.
     keys = [flag['key'] for flag in spec['flags']]
-    if len(keys) != len(set(keys)):
-        errors.append('DUPLICATE_FLAG_KEY')
     governed = {n['data']['flag_id'] for n in spec['nodes'] if n['kind'] == 'Requirement' and n['status'] != 'retired'}
     for flag in spec['flags']:
+        if keys.count(flag['key']) > 1:
+            fault('DUPLICATE_FLAG_KEY', flag['id'])
         if flag['owner'] not in actors:
-            errors.append('UNKNOWN_ACTOR')
+            fault('UNKNOWN_ACTOR', flag['id'])
         introduced = version_tuple(flag['introduced_in'])
         if introduced > version_tuple(release['version']):
-            errors.append('FLAG_VERSION')
+            fault('FLAG_VERSION', flag['id'])
         if flag['remove_by'] is not None:
             if version_tuple(flag['remove_by']) <= introduced:
-                errors.append('FLAG_VERSION')
+                fault('FLAG_VERSION', flag['id'])
             elif version_tuple(release['version']) >= version_tuple(flag['remove_by']):
-                errors.append('STALE_FLAG')
+                fault('STALE_FLAG', flag['id'])
         if flag['id'] not in governed:
-            errors.append('UNUSED_FLAG')
+            fault('UNUSED_FLAG', flag['id'])
     for n in nodes.values():
         if not n['id'].startswith(PREFIXES[n['kind']] + '-'):
-            errors.append('WRONG_PREFIX')
+            fault('WRONG_PREFIX', n['id'])
         if n['owner'] not in actors or n['created_by'] not in actors:
-            errors.append('UNKNOWN_ACTOR')
+            fault('UNKNOWN_ACTOR', n['id'])
         if not set(n['source_ids']).issubset(sources):
-            errors.append('UNKNOWN_SOURCE')
+            fault('UNKNOWN_SOURCE', n['id'])
         data = n['data']
         if 'environment_id' in data and data['environment_id'] is not None and data['environment_id'] not in envs:
-            errors.append('UNKNOWN_ENVIRONMENT')
+            fault('UNKNOWN_ENVIRONMENT', n['id'])
         if n['kind'] == 'TestCase':
             for sid in data['witness_scenario_ids']:
                 if nodes.get(sid, {}).get('kind') != 'Scenario':
-                    errors.append('UNKNOWN_SCENARIO')
+                    fault('UNKNOWN_SCENARIO', n['id'])
             named = [entry['flag_id'] for entry in data['flag_states']]
             if not set(named) <= set(flags):
-                errors.append('UNKNOWN_FLAG')
+                fault('UNKNOWN_FLAG', n['id'])
             if len(named) != len(set(named)):
-                errors.append('FLAG_STATE_CONFLICT')
+                fault('FLAG_STATE_CONFLICT', n['id'])
         if n['kind'] == 'Scenario':
             for expected in data['constraint_expectations']:
                 if nodes.get(expected['constraint_id'], {}).get('kind') != 'Constraint':
-                    errors.append('UNKNOWN_CONSTRAINT')
+                    fault('UNKNOWN_CONSTRAINT', n['id'])
         if n['kind'] == 'Requirement' and data['flag_id'] is not None and data['flag_id'] not in flags:
-            errors.append('UNKNOWN_FLAG')
+            fault('UNKNOWN_FLAG', n['id'])
         if n['kind'] == 'Requirement' and n['status'] != 'retired':
             populated = (bool(data['conditions']), data['trigger'] is not None, data['feature'] is not None)
             if populated != PATTERN_FIELDS[data['pattern']]:
-                errors.append('PATTERN_FIELDS')
+                fault('PATTERN_FIELDS', n['id'])
             # AX-M-018: a weight is 1 to 100 points in declared minor units, and the risk label is its band.
             if not units <= data['weight_minor'] <= 100 * units:
-                errors.append('WEIGHT_RANGE')
+                fault('WEIGHT_RANGE', n['id'])
             elif weight_band(data['weight_minor'], units) != data['risk']:
-                errors.append('RISK_BAND_MISMATCH')
+                fault('RISK_BAND_MISMATCH', n['id'])
             if data['pattern'] == 'optional' and data['flag_id'] is None:
-                errors.append('OPTIONAL_WITHOUT_FLAG')
+                fault('OPTIONAL_WITHOUT_FLAG', n['id'])
         if n['kind'] == 'Constraint' and n['status'] != 'retired':
             try:
                 bounds = [None if data[f] is None else utc_instant(data[f]) for f in ('effective_from', 'effective_until')]
                 if None not in bounds and bounds[0] >= bounds[1]:
-                    errors.append('INVALID_WINDOW')
+                    fault('INVALID_WINDOW', n['id'])
             except ValueError:
-                errors.append('INVALID_WINDOW')
+                fault('INVALID_WINDOW', n['id'])
             if data['expression'] is not None and literal_collection(data['expression']):
-                errors.append('LITERAL_COLLECTION')
+                fault('LITERAL_COLLECTION', n['id'])
         if n['kind'] == 'Constraint':
             review = data['predicate_role'] == 'review'
             if review:
                 if data['representation'] != 'review_protocol' or data['expression'] is not None or data['review_protocol'] is None:
-                    errors.append('INCONSISTENT_REVIEW')
+                    fault('INCONSISTENT_REVIEW', n['id'])
             elif data['representation'] != 'bcir' or data['expression'] is None or data['environment_id'] is None or data['review_protocol'] is not None:
-                errors.append('INCONSISTENT_BCIR')
+                fault('INCONSISTENT_BCIR', n['id'])
             bid = data['enforcement_binding_id']
             if bid is not None and (bid not in bindings or bindings[bid]['node_id'] != n['id'] or bindings[bid]['kind'] != 'enforcement'):
-                errors.append('INVALID_ENFORCEMENT_BINDING')
+                fault('INVALID_ENFORCEMENT_BINDING', n['id'])
         if n['kind'] == 'StateModel':
             states = [s['name'] for s in data['states']]
             transitions = data['transitions']
             if len(states) != len(set(states)) or data['initial'] not in states:
-                errors.append('INVALID_STATES')
+                fault('INVALID_STATES', n['id'])
             tids = [t['id'] for t in transitions]
             if len(tids) != len(set(tids)):
-                errors.append('DUPLICATE_TRANSITION')
+                fault('DUPLICATE_TRANSITION', n['id'])
             if any(not tid.startswith('TRN-') for tid in tids):
-                errors.append('WRONG_PREFIX')
+                fault('WRONG_PREFIX', n['id'])
             # AX-G-005 topology: guards are ignored, so this is reachability of the drawing, not of behavior.
             terminal = {s['name'] for s in data['states'] if s['terminal']}
             if any(t['from'] in terminal for t in transitions):
-                errors.append('TERMINAL_HAS_EXIT')
+                fault('TERMINAL_HAS_EXIT', n['id'])
             reached, frontier = {data['initial']}, [data['initial']]
             while frontier:
                 state = frontier.pop()
@@ -458,49 +483,44 @@ def reference_errors(spec):
                         reached.add(t['to'])
                         frontier.append(t['to'])
             if data['initial'] in states and not set(states) <= reached:
-                errors.append('UNREACHABLE_STATE')
+                fault('UNREACHABLE_STATE', n['id'])
             for t in transitions:
                 if t['from'] not in states or t['to'] not in states:
-                    errors.append('UNKNOWN_STATE')
+                    fault('UNKNOWN_STATE', n['id'])
                 if t['guard_id'] is not None:
                     guard = nodes.get(t['guard_id'], {})
                     if guard.get('kind') != 'Constraint':
-                        errors.append('UNKNOWN_GUARD')
+                        fault('UNKNOWN_GUARD', n['id'])
                     elif (guard['data']['representation'] != 'bcir'
                           or guard['data']['environment_id'] != data['environment_id']):
-                        errors.append('INCOMPATIBLE_GUARD')
+                        fault('INCOMPATIBLE_GUARD', n['id'])
     triples = [(e['from'], e['relation'], e['to']) for e in spec['edges']]
     if len(triples) != len(set(triples)):
-        errors.append('DUPLICATE_EDGE')
+        times = Counter(triples)
+        for edge, triple in zip(spec['edges'], triples):
+            if times[triple] > 1:
+                fault('DUPLICATE_EDGE', edge['id'])
     adjacency = {nid: [] for nid, n in nodes.items() if n['kind'] == 'Requirement'}
     for edge in spec['edges']:
         a, b = nodes.get(edge['from']), nodes.get(edge['to'])
         if a is None or b is None:
-            errors.append('UNKNOWN_TARGET')
+            fault('UNKNOWN_TARGET', edge['id'])
             continue
         types = RELATIONS.get(edge['relation'])
         if types is None or a['kind'] not in types[0] or b['kind'] not in types[1]:
-            errors.append('WRONG_EDGE_TYPE')
+            fault('WRONG_EDGE_TYPE', edge['id'])
             continue
         if a['status'] == 'active' and b['status'] == 'retired':
-            errors.append('ACTIVE_TO_RETIRED')
+            fault('ACTIVE_TO_RETIRED', edge['id'])
         if edge['relation'] == 'depends_on' and a['status'] == b['status'] == 'active':
             adjacency[a['id']].append(b['id'])
-    indegrees = dict.fromkeys(adjacency, 0)
-    for targets in adjacency.values():
+    # Without what comes before the cycles, then without what comes after them: the cycles are left, and what joins two.
+    behind = {nid: [] for nid in adjacency}
+    for nid, targets in pruned(adjacency).items():
         for target in targets:
-            indegrees[target] += 1
-    ready = deque(sorted(nid for nid, count in indegrees.items() if count == 0))
-    visited = 0
-    while ready:
-        nid = ready.popleft()
-        visited += 1
-        for other in adjacency[nid]:
-            indegrees[other] -= 1
-            if indegrees[other] == 0:
-                ready.append(other)
-    if visited != len(adjacency):
-        errors.append('DEPENDENCY_CYCLE')
+            behind[target].append(nid)
+    for nid in pruned(behind):
+        fault('DEPENDENCY_CYCLE', nid)
     outgoing = {}
     for edge in spec['edges']:
         outgoing.setdefault((edge['from'], edge['relation']), set()).add(edge['to'])
@@ -512,7 +532,7 @@ def reference_errors(spec):
         # AX-G-003: the goal or requirement on the other end must itself be active.
         if n['kind'] == 'Requirement':
             if not n['source_ids'] or (n['data']['priority'] == 'must' and not active_targets(n['id'], 'satisfies')):
-                errors.append('REQUIREMENT_PROVENANCE')
+                fault('REQUIREMENT_PROVENANCE', n['id'])
             flag_id = n['data']['flag_id']
             if flag_id in flags and n['data']['priority'] == 'must':
                 # AX-G-007: a flagged must requirement is verified with its flag on and with it off.
@@ -521,39 +541,39 @@ def reference_errors(spec):
                           and n['id'] in outgoing.get((test_id, 'verifies'), ())
                           for entry in test['data']['flag_states'] if entry['flag_id'] == flag_id}
                 if states != {'enabled', 'disabled'}:
-                    errors.append('FLAG_STATE_UNTESTED')
+                    fault('FLAG_STATE_UNTESTED', n['id'])
         if n['kind'] == 'Constraint' and not active_targets(n['id'], 'formalizes'):
-            errors.append('UNLINKED_CONSTRAINT')
+            fault('UNLINKED_CONSTRAINT', n['id'])
         if n['kind'] == 'TestCase':
             # AX-G-007: a cited scenario illustrates a requirement this test verifies.
             verified = outgoing.get((n['id'], 'verifies'), set())
             for sid in n['data']['witness_scenario_ids']:
                 if sid in nodes and not verified & outgoing.get((sid, 'illustrates'), set()):
-                    errors.append('SCENARIO_NOT_ILLUSTRATING')
+                    fault('SCENARIO_NOT_ILLUSTRATING', n['id'])
     for b in spec['bindings']:
         path = PurePosixPath(b['path'])
         if b['node_id'] not in nodes:
-            errors.append('UNKNOWN_BINDING_NODE')
+            fault('UNKNOWN_BINDING_NODE', b['id'])
         elif nodes[b['node_id']]['kind'] not in BINDING_TARGETS[b['kind']]:
-            errors.append('WRONG_BINDING_TARGET')
+            fault('WRONG_BINDING_TARGET', b['id'])
         if path.is_absolute() or '..' in path.parts or '\\' in b['path'] or ':' in b['path'] or '\x00' in b['path']:
-            errors.append('UNSAFE_BINDING_PATH')
+            fault('UNSAFE_BINDING_PATH', b['id'])
     for asset in spec['context_assets']:
         if not set(asset['supports']).issubset(nodes) or not set(asset['source_ids']).issubset(sources) or not set(asset['allowed_roles']).issubset(actors):
-            errors.append('UNKNOWN_ASSET_REFERENCE')
+            fault('UNKNOWN_ASSET_REFERENCE', asset['id'])
         if any(nodes.get(nid, {}).get('kind') not in {'Goal', 'Term', 'Requirement', 'Constraint', 'StateModel', 'Decision'} for nid in asset['supports']):
-            errors.append('WRONG_ASSET_TARGET_KIND')
+            fault('WRONG_ASSET_TARGET_KIND', asset['id'])
         if asset['binding_id'] is not None and asset['binding_id'] not in bindings:
-            errors.append('UNKNOWN_ASSET_BINDING')
+            fault('UNKNOWN_ASSET_BINDING', asset['id'])
         if asset['locator'].startswith('node:') and asset['locator'][5:] not in nodes:
-            errors.append('UNKNOWN_ASSET_LOCATOR')
+            fault('UNKNOWN_ASSET_LOCATOR', asset['id'])
         if asset['locator'].startswith('binding:'):
             # AX-X-002: the locator names a declared binding, and a supplied binding_id agrees with it.
             if asset['locator'][8:] not in bindings:
-                errors.append('UNKNOWN_ASSET_LOCATOR')
+                fault('UNKNOWN_ASSET_LOCATOR', asset['id'])
             elif asset['binding_id'] is not None and asset['binding_id'] != asset['locator'][8:]:
-                errors.append('ASSET_BINDING_MISMATCH')
-    return sorted(set(errors))
+                fault('ASSET_BINDING_MISMATCH', asset['id'])
+    return sorted(faults, key=lambda found: (found[0], str(found[1])))
 
 
 def resolve_symbol(path, symbol):

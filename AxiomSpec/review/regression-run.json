@@ -1,7 +1,7 @@
 {
   "format": "axiomspec-review-regression-run/0.2",
   "scope": "package_checker",
-  "edition": "1.2.0",
+  "edition": "1.3.0",
   "status": "pass",
   "exit_code": 0,
   "command": [
@@ -9,7 +9,7 @@
     "qa/run_checks.py",
     "--tests-only"
   ],
-  "evaluated_at": "2026-12-26T16:31:07.228837+00:00",
+  "evaluated_at": "2026-12-29T20:01:30.479199+00:00",
   "tests": {
     "test_ids": [
       "test_approvals_store_parts.ApprovalPolicy.test_any_number_of_approvers_is_a_valid_policy_when_keys_can_supply_it",
@@ -256,6 +256,8 @@
       "test_sixth_review.Scan.test_an_id_of_the_release_left_on_the_line_is_reported",
       "test_sixth_review.Store.test_a_part_that_is_a_link_is_refused",
       "test_sixth_review.Store.test_the_listing_is_what_the_store_reads_and_nothing_else",
+      "test_spec_tools.SpecTools.test_a_dependency_cycle_names_the_rules_of_the_cycle_only",
+      "test_spec_tools.SpecTools.test_a_reference_fault_names_its_object",
       "test_spec_tools.SpecTools.test_check_is_read_only_and_works_from_another_directory",
       "test_spec_tools.SpecTools.test_compare_failed_checks_and_invalid_inputs_do_not_create_reports",
       "test_spec_tools.SpecTools.test_compare_reuses_g14_and_accepts_parts_from_another_directory",
@@ -267,6 +269,9 @@
       "test_spec_tools.SpecTools.test_malformed_environment_keyword_shapes_are_controlled_failures",
       "test_spec_tools.SpecTools.test_malformed_parts_keep_machine_readable_errors",
       "test_spec_tools.SpecTools.test_markdown_covers_the_model_and_uses_resolving_internal_links",
+      "test_spec_tools.SpecTools.test_new_refuses_a_list_it_would_have_to_guess",
+      "test_spec_tools.SpecTools.test_new_turns_each_sentence_into_a_requirement",
+      "test_spec_tools.SpecTools.test_new_writes_the_file_and_its_lock_and_preserves_what_exists",
       "test_spec_tools.SpecTools.test_output_never_overwrites_the_spec_or_an_existing_file",
       "test_spec_tools.SpecTools.test_parts_are_checked_and_rendered_like_the_single_file",
       "test_spec_tools.SpecTools.test_schema_and_reference_errors_are_distinct",
@@ -300,7 +305,7 @@
       "test_transition_scenarios.TransitionObservations.test_every_transition_scenario_states_both_assertions",
       "test_transition_scenarios.TransitionObservations.test_one_changed_field_is_a_change"
     ],
-    "tests_run": 287,
+    "tests_run": 292,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
@@ -314,11 +319,11 @@
     },
     {
       "path": "api/openapi.json",
-      "sha256": "3a57e6adec83fcf812447e97c1a65d644fc3eb44ea5be7f6714be1cde11b3888"
+      "sha256": "451726d375ce25f335984519071e51f797a440538642719838aa88cfb4ddfdb2"
     },
     {
       "path": "axiom.py",
-      "sha256": "3c767d2fda004427d2e5985dbe24ab80267c18bfc3f87a28beda8c3633f90682"
+      "sha256": "b6b09a7b0024108d03ca0095674b52d0a7be264748b4c82bea1fb95b5cee769a"
     },
     {
       "path": "examples/identity-adapter/approvals.json",
@@ -378,7 +383,7 @@
     },
     {
       "path": "qa/check_package.py",
-      "sha256": "fe7304cd0bf995cc97f469a533eb5d30ab6922c462eafe862da42727a9b7a31d"
+      "sha256": "51690097fd356ed5ce899c22db81f57393bfaf7c1f66ff3c8707f1fb1e7dcc94"
     },
     {
       "path": "qa/croa_readiness.py",
@@ -421,8 +426,12 @@
       "sha256": "75c96a3d0461b1f78629c3ec6e6f8098eb2ad8c052f5c2e801fd484bcfcdf342"
     },
     {
+      "path": "qa/rule_list.py",
+      "sha256": "a8e2c2ac934bbda00662aec8c83ac6e70a5a13b7aacf2d6acc9cda14d2c5c1e9"
+    },
+    {
       "path": "qa/run_checks.py",
-      "sha256": "e09ca95c611c58e8a06e0c3984b36f40fa396ec86192a2828f226ffe8fb1c31f"
+      "sha256": "49d0631c29ae5911975c8cd047979e8b92a5a0ab8e1e794df2903dd62ef05d77"
     },
     {
       "path": "qa/spec_parts.py",
@@ -474,7 +483,7 @@
     },
     {
       "path": "qa/test_spec_tools.py",
-      "sha256": "8e9e727ac146cd796913930a1357049f3df38682de8be53750c89c5a94dd52af"
+      "sha256": "aa779fc02a6349ce02cb8bd4bc77da7e7ee24c4d8b42759d8a30303fa7bbf7d2"
     },
     {
       "path": "qa/test_third_review.py",
@@ -510,10 +519,10 @@
     }
   ],
   "toolchain": {
-    "python": "3.14.4",
+    "python": "3.15.2",
     "implementation": "CPython",
-    "system": "Linux",
-    "machine": "x86_64",
+    "system": "Darwin",
+    "machine": "arm64",
     "dependencies": {
       "jsonschema": "4.26.0",
       "attrs": "26.1.0",
@@ -528,7 +537,7 @@
   },
   "raw_output": {
     "path": "review/regression-output.txt",
-    "sha256": "c4467cad829907673999bd6bf453a715700176d071041cf1f13df181d3d61825"
+    "sha256": "f67de28c87b37481114f2b69575a58d9368c9a0b06b4cc004f558422b0883673"
   },
   "limitations": [
     "Local untrusted producer. Hash consistency does not authenticate this receipt.",

@@ -2,7 +2,7 @@
 
 A format for product specifications that a program can check, with stable IDs, typed links, bounded constraints and evidence from executed tests.
 
-**Edition 1.2.0 · 26 December 2026**
+**Edition 1.3.0 · 29 December 2026**
 Specification format: `axiomspec/0.3` · Profile: `AX-CORE-0.3` · Report format: `axiomspec-report/0.4`.
 
 This package holds the contracts for a local requirements workflow and what an implementation needs to follow them: JSON schemas, a worked example with a reference implementation and executed tests, reference checks for releases, approvals and a release store, a service interface with reference queries, migrations from formats 0.1 and 0.2, and the QA that checks the package itself. The local `axiom.py` command checks a supplied specification and generates its Markdown reading view. It does not implement the full product-phase engine or a runner adapter, and the queries are reference code. [aeion-factory](https://github.com/OualidGuennif/aeion-factory) has an engine built from edition 0.3.0 of these contracts; it reads format 0.1, and this package's QA does not test it.
@@ -99,11 +99,14 @@ Edition 1.1.11 returns `400 SNAPSHOT_REQUIRED` instead of `404 NOT_FOUND` when a
 
 Edition 1.2.0 answers from a file what only the service answered before: `axiom.py lookup`, `context`, `trace` and `gaps`. It also draws a specification as Mermaid diagrams with `axiom.py diagram`. The [change record](REVIEW.md#edition-120) has the details.
 
+Edition 1.3.0 starts a specification from a plain list of rules with `axiom.py new`, and `check` names the object of each reference fault. The [change record](REVIEW.md#edition-130) has the details.
+
 ## Commands
 
 With the QA dependencies installed, run these from the package directory:
 
 ```bash
+python3 axiom.py new rules.md --output spec/spec.json --lock axiom.lock.json
 python3 axiom.py check examples/refund-ledger/spec.json
 python3 axiom.py check examples/refund-ledger/spec.json --json
 python3 axiom.py markdown examples/refund-ledger/spec.json --output ledger.md
@@ -117,7 +120,18 @@ python3 axiom.py compare examples/refund-ledger/releases/1.0.0.json examples/ref
 python3 axiom.py verify-store examples --json
 ```
 
-`check` reads strict JSON and verifies the schema, the restricted environment shapes and selected reference rules. It exits with 0 on pass, 2 on a failed check and 4 when the input cannot be read or processed. It keeps the first 50 schema errors in sorted order and still reports the exact total. It does not evaluate BCIR, verify signatures, run tests or decide a product phase.
+`new` starts a specification from a list of rules in plain sentences:
+
+```markdown
+# Shop
+
+- A paid order is never deleted. The accounts need it for ten years.
+- The discounts of one order never add up to more than 30 percent.
+```
+
+Each rule becomes one active requirement that keeps your words, critical until you lower its weight. A number in front of a rule (`4.`) is its ID (`REQ-004`). A line whose place is unclear, such as a point inside a rule, a table or another kind of bullet, is refused with its number. A heading after the first one groups the rules for the reader and is not kept. From then on `spec.json` is the only source: change it there, the list is not read again. `--lock` also writes the lock that aeion-template reads.
+
+`check` reads strict JSON and verifies the schema, the restricted environment shapes and selected reference rules. It exits with 0 on pass, 2 on a failed check and 4 when the input cannot be read or processed. It keeps the first 50 schema errors in sorted order and still reports the exact total, and it names the object of each reference fault (`EDGE-003: UNKNOWN_TARGET`). It does not evaluate BCIR, verify signatures, run tests or decide a product phase.
 
 `markdown` runs the same checks first, then writes a view of every node, its links, the open decisions and the metadata. The output is the same for the same input. Edit `spec.json` and regenerate the view; the Markdown is not a second source.
 

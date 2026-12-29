@@ -10,6 +10,10 @@ edition, which changes only when the package does: each release names the editio
 
 ## [Unreleased]
 
+- Package: AxiomSpec edition 1.3.0.
+- Added: `axiom.py new` makes a specification from a plain list of rules, one requirement for each. (#23)
+- Improved: `axiom.py check` names the object of each reference fault. (#23)
+
 ## [1.3.2] - 2026-12-27
 
 - Package: AxiomSpec edition 1.2.0.
