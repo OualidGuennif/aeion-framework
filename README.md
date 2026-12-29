@@ -25,15 +25,27 @@ An agent that opens this code gets the exact text of `REQ-004`, not the whole sp
 
 ## Start
 
+**Write your rules as sentences**, in a file `rules.md`:
+
+```markdown
+# Shop
+
+- A paid order is never deleted. The accounts need it for ten years.
+- The discounts of one order never add up to more than 30 percent.
+```
+
+`axiom new rules.md > spec.json` makes the specification: one requirement for each rule, `REQ-001`, `REQ-002`. Run it once: `>` replaces
+a file that exists. Then write the ID beside the code that holds the rule, as in `@req REQ-001`. The `axiom` command is below.
+
 **To build a project with an agent**, use [aeion-template](https://github.com/OualidGuennif/aeion-template): it reads your
 `spec/spec.json` with nothing to run. **To have it all**, with a documentation site and a chat, use
 [aeion-core](https://github.com/OualidGuennif/aeion-core): one command.
 
-**To try the format here**, with only Docker:
+**To get the `axiom` command**, with only Docker, and try it on the example:
 
 ```bash
-docker build -t aeion-framework:1.2.0 .
-alias axiom='docker run --rm -v "$PWD:/work:ro" -w /work --entrypoint python aeion-framework:1.2.0 /app/AxiomSpec/axiom.py'
+docker build -t aeion-framework:1.3.0 .
+alias axiom='docker run --rm -v "$PWD:/work:ro" -w /work --entrypoint python aeion-framework:1.3.0 /app/AxiomSpec/axiom.py'
 
 axiom check   AxiomSpec/examples/refund-ledger/spec.json                    # is it valid?
 axiom lookup  AxiomSpec/examples/refund-ledger/spec.json REQ-004            # what does one requirement say?
@@ -84,7 +96,7 @@ away: nobody waits for it.
 
 | Path | Content |
 | --- | --- |
-| [`AxiomSpec/`](AxiomSpec/README.md) | The package, edition 1.2.0: the format, its schemas, the `axiom.py` command, the example and the full documentation |
+| [`AxiomSpec/`](AxiomSpec/README.md) | The package, edition 1.3.0: the format, its schemas, the `axiom.py` command, the example and the full documentation |
 | [`server/`](server/README.md) | The HTTP and MCP service, its Docker image and its [deployment guide](server/DEPLOYMENT.md) |
 | [`playbooks/`](playbooks/01_NEW_PROJECT_AXIOMSPEC.md) | Procedures for an agent: [a new project](playbooks/01_NEW_PROJECT_AXIOMSPEC.md), [an existing one](playbooks/02_EXISTING_PROJECT_NVIDIA_TO_AXIOMSPEC.md), [an agent in a sandbox](playbooks/03_AGENT_IN_A_SANDBOX.md) |
 | [`spec/`](spec/aeion-framework.spec.json) | The specification of the service itself, in its own format |

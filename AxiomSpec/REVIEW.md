@@ -1,6 +1,6 @@
 # Final global review
 
-Edition 1.2.0 · 26 December 2026. The change records from [1.1.3](#edition-113) to [1.2.0](#edition-120) describe the latest corrections; [1.1.2](#edition-112) describes the file commands and [1.1.1](#edition-111) the Docker runtime. Earlier sections are historical. Their limits and measurements apply to those editions unless a later section explicitly updates them.
+Edition 1.3.0 · 29 December 2026. The change records from [1.1.3](#edition-113) to [1.3.0](#edition-130) describe the latest corrections; [1.1.2](#edition-112) describes the file commands and [1.1.1](#edition-111) the Docker runtime. Earlier sections are historical. Their limits and measurements apply to those editions unless a later section explicitly updates them.
 
 ## Verdict
 
@@ -455,6 +455,22 @@ evidence of an unbounded distributed write architecture, multi-region storage co
 qualification, production identity controls or an enterprise capacity SLO. The full repository's service
 deployment guide defines the runtime settings and reproduction commands. This remains a reference
 implementation, reviewed and tested by its author rather than an independent assessor.
+
+## Edition 1.3.0
+
+29 December 2026. A first specification from plain sentences. The format stays `axiomspec/0.3`, and the HTTP and MCP contracts do
+not change.
+
+- **`axiom.py new`.** One rule cost its author 163 lines of JSON, and the shortest complete example has 7,721. The command reads a
+  Markdown list and writes one requirement for each rule, a goal, their links and, with `--lock`, the lock. It interprets nothing:
+  the sentence is kept whole in the response, and a line whose place is unclear is refused. It is a start, not a second
+  authoring format: an existing file is never written over, and the list is not read again.
+- **A fault names its object.** `check` printed `UNKNOWN_TARGET` for a file of any length. It now prints `EDGE-003: UNKNOWN_TARGET`,
+  and its JSON report has `reference_faults` beside the unchanged `reference_errors`.
+
+- **A cycle names its own rules.** `DEPENDENCY_CYCLE` does not name a rule that only leads to a cycle or follows one.
+
+Five package tests were added. No dependency was added.
 
 ## Edition 1.2.0
 

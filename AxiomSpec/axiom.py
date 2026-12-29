@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Check, read, question, draw and compare AxiomSpec files, or verify a release store. Never executes product code."""
+"""Start, check, read, question, draw and compare AxiomSpec files, or verify a release store. Never executes product code."""
 import argparse
 import html
 from heapq import nsmallest
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -14,7 +15,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / 'qa'))
 
-from check_package import BOUNDS, canonical, check_environment, digest, make_validator, reference_errors, strict_json  # noqa: E402
+from check_package import BOUNDS, canonical, check_environment, digest, make_validator, reference_faults, strict_json  # noqa: E402
 from queries import KIND_ORDER, statement  # noqa: E402
 import graph_index  # noqa: E402
 import queries  # noqa: E402
@@ -23,6 +24,7 @@ import diagrams  # noqa: E402
 import spec_parts  # noqa: E402
 import release_diff  # noqa: E402
 import release_store  # noqa: E402
+import rule_list  # noqa: E402
 
 LIMITS = ['Checks strict JSON, the specification schema and selected reference rules only.',
           'Does not establish product readiness, evaluate BCIR, verify approvals or execute tests.']
@@ -59,10 +61,12 @@ def check(spec):
 
     # Keep the same first 50 sorted diagnostics and exact count without retaining every error.
     errors = nsmallest(50, diagnostics(), key=lambda error: (error['pointer'], error['message']))
-    references = reference_errors(spec) if not error_count else []
+    faults = reference_faults(spec) if not error_count else []
+    references = sorted({code for code, _ in faults})
     return dict(format='axiomspec-check/0.1', scope='structure_and_references', edition=EDITION,
                 status='fail' if errors or references else 'pass', spec_sha256=digest(canonical(spec)),
                 schema_errors=errors, schema_error_count=error_count, reference_errors=references,
+                reference_faults=[dict(code=code, subject=subject) for code, subject in faults],
                 limitations=LIMITS)
 
 
@@ -189,10 +193,47 @@ def emit(body, output=None):
             target.write(body)
 
 
+def start(options):
+    """Write a first specification from a list of rules, and the lock that names it. Existing files are preserved."""
+    # A folder of the author's machine never enters the file.
+    inside = not options.rules.is_absolute() and '..' not in options.rules.parts
+    locator = options.rules.as_posix() if inside else options.rules.name
+    spec = rule_list.specification(options.rules.read_bytes(), locator, options.project_id, options.owner)
+    report = check(spec)
+    if report['status'] != 'pass':
+        raise ValueError(f"the list does not make a valid specification: {(report['schema_errors'] + report['reference_faults'])[0]}")
+    body = json.dumps(spec, ensure_ascii=False, indent=2) + '\n'
+    if options.output is None:
+        return emit(body)
+    paths = [path for path in (options.output, options.lock) if path]
+    if len({path.resolve() for path in paths}) < len(paths):
+        raise ValueError('--output and --lock name the same file')
+    for path in paths:
+        if path.exists():
+            raise FileExistsError(f'{path} exists and is kept as it is; change the specification in place')
+    for path in paths:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    emit(body, options.output)
+    if options.lock:
+        spec_path = Path(os.path.relpath(options.output, options.lock.parent)).as_posix()
+        emit(json.dumps(dict(project_id=options.project_id, version=spec['release']['version'], spec_path=spec_path,
+                             spec_sha256=report['spec_sha256']), indent=2) + '\n', options.lock)
+    print(f"{options.output}: {spec['project']['name']}, one requirement for each rule")
+    for node in spec['nodes'][1:]:
+        print(f"  {node['id']}  {node['title']}")
+    print('Next: beside the code that holds a rule, write its ID in a comment, such as: @req REQ-001')
+
+
 def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version', action='version', version=f'AxiomSpec {EDITION}')
     commands = parser.add_subparsers(dest='command', required=True)
+    starter = commands.add_parser('new', help='start a specification from a plain list of rules')
+    starter.add_argument('rules', type=Path, help='Markdown: "# Name", then one rule on each line that starts with "- " or a number')
+    starter.add_argument('--output', type=Path, help='write a new file instead of stdout; existing files are preserved')
+    starter.add_argument('--lock', type=Path, help='with --output: also write the lock that aeion-template reads, axiom.lock.json')
+    starter.add_argument('--project-id', default='PROJECT-001', help='default: %(default)s')
+    starter.add_argument('--owner', default='Owner', help='who decides the rules (default: %(default)s)')
     checker = commands.add_parser('check', help='check strict JSON, schema, environments and references')
     checker.add_argument('spec', type=Path, help='a specification or parts manifest')
     checker.add_argument('--json', action='store_true', help='emit the deterministic report as JSON')
@@ -236,10 +277,15 @@ def main(arguments=None):
     store_checker.add_argument('--trusted-genesis', action='append', default=[], metavar='PROJECT=DIGEST',
                                help='the genesis digest trusted for a project, received through a trusted channel; repeat per project')
     options = parser.parse_args(arguments)
+    if options.command == 'new' and options.lock and not options.output:
+        parser.error('--lock names the file of --output, and no --output is given')
     if sys.version_info < MIN_PYTHON:
         print('AxiomSpec needs Python 3.14 or later', file=sys.stderr)
         return 4
     try:
+        if options.command == 'new':
+            start(options)
+            return 0
         if options.command == 'verify-store':
             for path in options.paths:
                 if not path.exists():
@@ -290,8 +336,8 @@ def main(arguments=None):
                 print(f"AxiomSpec check: {report['status']} (structure and selected references)")
                 for error in report['schema_errors']:
                     print(f"{error['pointer']}: {error['message']}")
-                for code in report['reference_errors']:
-                    print(code)
+                for fault in report['reference_faults']:
+                    print(f"{fault['subject']}: {fault['code']}")
                 for limit in report['limitations']:
                     print(limit)
             return 0 if report['status'] == 'pass' else 2
