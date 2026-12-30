@@ -54,7 +54,7 @@ AEION_PROFILE=factory tools/aeion-settings skills
 tools/aeion-settings --profile factory
 ```
 
-The factory profile enables headless sign-off and mutes human-only skills; the guards stay on. Stop writes `.aeion/sign-off/<session>.json`; check it with `tools/aeion-settings sign-off <session>` or run checks on demand with `tools/aeion-settings sign-off <session> --run`. Return to the human profile with `--profile human`.
+The factory profile enables headless sign-off and mutes human-only skills; the guards stay on, and a question of theirs is a refusal, since nobody can answer. Stop writes `.aeion/sign-off/<session>.json`; check it with `tools/aeion-settings sign-off <session>` or run checks on demand with `tools/aeion-settings sign-off <session> --run`. Return to the human profile with `--profile human`.
 
 ## Framework mode
 

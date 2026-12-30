@@ -32,7 +32,8 @@ Before an agent edits a file covered by a document, it reads that document. The 
 
 ## Inputs
 
-- SessionStart startup/resume keeps the session's read set; compact/clear resets it.
+- SessionStart startup/resume keeps the session's read set; compact/clear resets it. Each start gives the text of `engineering.md`, which then counts as read.
+- The first Read of a code file gives the docs that cover it while they fit in 4,000 characters together (they count as read), and names the longer ones.
 - PostToolUse Read or shell read of a Markdown file records it as read.
 - PreToolUse Edit, MultiEdit, Write, NotebookEdit on covered code asks for missing docs; Claude Code also checks on ExitPlanMode for the key docs.
 - `.claude/skills/okf-update/SKILL.md` guides doc updates after a change.
@@ -42,7 +43,7 @@ Before an agent edits a file covered by a document, it reads that document. The 
 - `enforce`: exit 2 naming every unread covering doc and the owner switch `tools/aeion-settings doc-gate warn|off`.
 - `warn`: allows the edit and prints one reminder after it.
 - `off`: silent.
-- Key docs for any code edit: `knowledge/policies/engineering.md` and `knowledge/policies/owner-preferences.md`; `security.md` for sensitive paths and `ui-ux.md` for interface files. After a compact or clear, `AGENTS.md` is asked again.
+- Key docs for any code edit: `knowledge/policies/engineering.md`, and `knowledge/policies/owner-preferences.md` once it holds a preference; `security.md` for sensitive paths and `ui-ux.md` for interface files. After a compact or clear, `AGENTS.md` is asked again.
 - Files under `knowledge/`, `work/`, Markdown files and files no doc covers are never gated by coverage.
 
 ## Invariants
