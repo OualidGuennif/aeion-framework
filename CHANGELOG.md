@@ -10,6 +10,9 @@ edition, which changes only when the package does: each release names the editio
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-30
+
+- Package: AxiomSpec edition 1.3.0.
 - Improved: the hooks and skills of aeion-template v6.4.2, for the agents that work here. The package, the service and its image do not change.
 
 ## [1.4.0] - 2026-12-29
