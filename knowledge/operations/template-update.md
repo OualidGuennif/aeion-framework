@@ -34,7 +34,7 @@ The project's own text wins. A connector belongs to the template; `AGENTS.md`, `
 ## Steps
 
 1. Prepare from a Æion Template checkout with the target tag fetched; the project tree must be committed.
-2. Preview: `tools/agents/template-update --ref vX.Y.Z --root ../aeion-framework --check`. Read the baseline (from `.aeion-template` here, currently `v6.2.0 681206471ca62f3eaf2289e20806caa8bcf730d3`), release notes and groups.
+2. Preview: `tools/agents/template-update --ref vX.Y.Z --root ../aeion-framework --check`. Read the baseline (from `.aeion-template` here, currently `v6.4.2 f5800e817b5d8aa4c306dd31c4b15044e60ddf05`), release notes and groups.
 3. Stop and report to the owner what needs a human (merge, conflict, review, migrate); wait for yes.
 4. Run the same command without `--check`. Proposals land under `.aeion/template-update/<ref>/` (ignored).
 5. Resolve one file at a time: keep project intent for conflicts, merge AGENTS/settings by hand, review knowledge only where a stated fact changed. Migrations such as `git config aeion.mode team` are run by the owner.

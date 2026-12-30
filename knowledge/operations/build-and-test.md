@@ -17,6 +17,10 @@ sources:
     title: "Stop sign-off hook"
   - resource: ../../tools/git-hooks/pre-commit
     title: "Pre-commit checks"
+  - resource: ../../tools/git-hooks/machine-hook
+    title: "Runs the machine's own git hook first"
+  - resource: ../../tools/isolated_git.py
+    title: "Keeps a caller's git settings out of the tests"
   - resource: ../../tools/knowledge/stale
     title: "Knowledge review-date check"
   - resource: ../../tools/knowledge/orphans
@@ -56,12 +60,12 @@ CI (`.github/workflows/qa.yml`) runs the package QA, `tools/check_repo.py`, the 
 
 Each test file runs directly with Python or Node:
 
-- `python3 .claude/hooks/test_hooks.py`, `python3 .claude/hooks/test_token_feedback.py`
+- `python3 .claude/hooks/test_hooks.py`, `test_command_effects.py`, `test_token_feedback.py`
 - `python3 tools/agents/tests/test_hooks.py`, `test_odd_events.py`, `test_prompt_defense.py`, `test_pi_rpc.py`, `test_dsh_install.py`, `test_adapter_check.py`, `test_template_update.py`
 - `node tools/agents/tests/test_pi.mjs`, `node tools/agents/tests/test_opencode.mjs`, `node tools/agents/tests/test_dsh.mjs`
 - `python3 tools/context/tests/test_budget.py`
 - `python3 tools/framework/tests/test_settings.py`, `test_axiom_api.py`, `test_spec.py`, `test_serve.py`, `test_spec_change.py`, `test_spec_signoff.py`
-- `python3 tools/git-hooks/tests/test_pre_push.py`
+- `python3 tools/git-hooks/tests/test_pre_push.py`, `test_machine_hooks.py`
 - `python3 tools/knowledge/tests/test_knowledge_check.py`, `test_doc_links.py`, `test_stale.py`, `test_orphans.py`, `test_public_docs.py`
 - `python3 tools/repo-health/tests/test_repo_health.py`
 - `python3 tools/security/tests/test_crypto_check.py`, `test_repo_check.py`
@@ -72,7 +76,7 @@ Each hook and adapter reads paths from the project root and keeps per-session st
 
 - `.claude/settings.json` registers SessionStart, PreToolUse, PostToolUse, Stop, UserPromptSubmit, PreCompact and SubagentStop hooks.
 - The shared adapter `tools/agents/hook.py` gives Codex, OpenCode, Pi, dsh, Devin, Droid, Antigravity and Grok the same guards, edit feedback, doc gate and handover checkpoints.
-- The pre-commit hook (`git config core.hooksPath tools/git-hooks`) runs `knowledge-check`, `doc-links` and `repo-health`. The pre-push hook enforces the team review gate.
+- The pre-commit hook (`git config core.hooksPath tools/git-hooks`) runs `knowledge-check`, `doc-links` and `repo-health`. The pre-push hook enforces the team review gate. Each hook first runs the one of the same name in the folder that your account or system names in its own `core.hooksPath` (`tools/git-hooks/machine-hook`), and refuses what that one refuses.
 - `work/current.md` is local task state, ignored by git. Session start creates it when missing and `knowledge-check` fails if it is tracked.
 
 ## Session start and sign-off

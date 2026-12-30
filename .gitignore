@@ -3,5 +3,8 @@ __pycache__/
 *.pyc
 .venv/
 .aeion/
+.env
+.env.*
+!.env.example
 
 /work/

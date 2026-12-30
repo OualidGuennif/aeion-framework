@@ -83,6 +83,8 @@ sources:
 
 All harnesses share the guards in [security](../policies/security.md), the doc gate in [doc gate](../components/doc-gate.md), edit feedback and the checkpoint rules in [context safety](context-safety.md). Claude Code remains the reference implementation; other adapters are qualified by their tests and do not claim behavior their native host does not expose.
 
+A guard's question to a person cannot pass through the adapter: the call is refused with the guard's reason. OpenCode reports a compaction before it runs; Antigravity reports none, so what was read before one still counts there.
+
 ## Acceptance checks
 
 - `python3 .claude/hooks/test_hooks.py`
