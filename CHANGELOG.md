@@ -10,6 +10,9 @@ edition, which changes only when the package does: each release names the editio
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-31
+
+- Package: AxiomSpec edition 1.3.0.
 - Improved: the reference service runs on uvicorn 0.58.0. (#27)
 
 ## [1.4.1] - 2026-12-30
