@@ -45,7 +45,7 @@ For the sandbox example, `current` names its one pinned release:
 curl -s http://127.0.0.1:8787/v1/snapshots/current/nodes/REQ-004
 ```
 
-The MCP endpoint is `http://127.0.0.1:8787/mcp/` (Streamable HTTP, stateless).
+The MCP endpoint is `http://127.0.0.1:8787/mcp/` (Streamable HTTP, stateless). It takes POST only: any other method gets 405 with `Allow: POST`, so a GET cannot hold one of the `--max-inflight` slots with an empty event stream.
 
 REST and MCP accept requests addressed to `127.0.0.1`, `localhost` or `[::1]` with a port. A request under another `Host` gets 421 with the code `INVALID_HOST`. If clients reach the service under another host name, add that name with `--allowed-host`, for example `--allowed-host host.openshell.internal:8787`; a name without a port matches only a `Host` without one, and `name:*` matches any port. The health probes `/health/live` and `/health/ready` answer under any `Host`.
 

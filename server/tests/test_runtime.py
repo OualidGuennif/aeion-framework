@@ -71,6 +71,32 @@ class Runtime(Case):
             self.assertEqual(pending.result().status_code, 200)
         self.assertEqual(client.get('/v1/snapshots').status_code, 200)
 
+    def test_an_event_stream_get_on_mcp_is_refused_and_frees_its_slot(self):
+        app = create_app(Service([self.store], 'organization'), max_inflight=1)
+
+        async def get(path, accept):
+            """(ended, status, Allow) of a GET whose client stays connected, within 3 seconds."""
+            start, body = {}, [dict(type='http.request', body=b'', more_body=False)]
+
+            async def receive():
+                return body.pop() if body else await asyncio.Event().wait()
+
+            async def send(message):
+                if message['type'] == 'http.response.start':
+                    start.update(message)
+
+            request = asyncio.create_task(app(dict(
+                type='http', asgi={'version': '3.0'}, http_version='1.1', method='GET', scheme='http', path=path, raw_path=path.encode(),
+                query_string=b'', root_path='', headers=[(b'host', b'127.0.0.1:8787'), (b'accept', accept)]), receive, send))
+            ended, _ = await asyncio.wait({request}, timeout=3)
+            return bool(ended), start.get('status'), dict(start.get('headers', [])).get(b'allow')
+
+        async def exercise():
+            async with app.router.lifespan_context(app):
+                return [await get('/mcp/', b'text/event-stream'), await get('/v1/snapshots', b'application/json')]
+
+        self.assertEqual(asyncio.run(exercise()), [(True, 405, b'POST'), (True, 200, None)])
+
     def test_operation_lock_wait_is_bounded(self):
         service, client = self.limited()
         service.lock_timeout = 0.02

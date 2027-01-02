@@ -10,6 +10,9 @@ edition, which changes only when the package does: each release names the editio
 
 ## [Unreleased]
 
+- Improved: the service runs on fastapi 0.168.3, mcp 2.4.0 and starlette 1.11.2, and the package QA on cryptography 51.0.1. (#33)
+- Fixed: `/mcp/` refuses a GET at once, so a client that stays connected no longer takes a place in the service. (#33)
+
 ## [1.4.4] - 2027-01-02
 
 - Package: AxiomSpec edition 1.3.0.
