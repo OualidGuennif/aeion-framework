@@ -1,6 +1,6 @@
 # Final global review
 
-Edition 1.3.0 · 29 December 2026. The change records from [1.1.3](#edition-113) to [1.3.0](#edition-130) describe the latest corrections; [1.1.2](#edition-112) describes the file commands and [1.1.1](#edition-111) the Docker runtime. Earlier sections are historical. Their limits and measurements apply to those editions unless a later section explicitly updates them.
+Edition 1.3.1 · 2 January 2027. The change records from [1.1.3](#edition-113) to [1.3.1](#edition-131) describe the latest corrections; [1.1.2](#edition-112) describes the file commands and [1.1.1](#edition-111) the Docker runtime. Earlier sections are historical. Their limits and measurements apply to those editions unless a later section explicitly updates them.
 
 ## Verdict
 
@@ -455,6 +455,12 @@ evidence of an unbounded distributed write architecture, multi-region storage co
 qualification, production identity controls or an enterprise capacity SLO. The full repository's service
 deployment guide defines the runtime settings and reproduction commands. This remains a reference
 implementation, reviewed and tested by its author rather than an independent assessor.
+
+## Edition 1.3.1
+
+2 January 2027. The QA dependency `cryptography` moves from 50.0.2 to 51.0.1. The package QA uses it to sign and check the example
+approvals with Ed25519 and ECDSA P-256, and its approval tests pass with the new version. The format, the checker and the HTTP
+and MCP contracts do not change. No test and no dependency was added to the package.
 
 ## Edition 1.3.0
 

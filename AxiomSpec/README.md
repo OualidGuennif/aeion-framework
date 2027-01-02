@@ -2,7 +2,7 @@
 
 A format for product specifications that a program can check, with stable IDs, typed links, bounded constraints and evidence from executed tests.
 
-**Edition 1.3.0 · 29 December 2026**
+**Edition 1.3.1 · 2 January 2027**
 Specification format: `axiomspec/0.3` · Profile: `AX-CORE-0.3` · Report format: `axiomspec-report/0.4`.
 
 This package holds the contracts for a local requirements workflow and what an implementation needs to follow them: JSON schemas, a worked example with a reference implementation and executed tests, reference checks for releases, approvals and a release store, a service interface with reference queries, migrations from formats 0.1 and 0.2, and the QA that checks the package itself. The local `axiom.py` command checks a supplied specification and generates its Markdown reading view. It does not implement the full product-phase engine or a runner adapter, and the queries are reference code. [aeion-factory](https://github.com/OualidGuennif/aeion-factory) has an engine built from edition 0.3.0 of these contracts; it reads format 0.1, and this package's QA does not test it.
@@ -100,6 +100,8 @@ Edition 1.1.11 returns `400 SNAPSHOT_REQUIRED` instead of `404 NOT_FOUND` when a
 Edition 1.2.0 answers from a file what only the service answered before: `axiom.py lookup`, `context`, `trace` and `gaps`. It also draws a specification as Mermaid diagrams with `axiom.py diagram`. The [change record](REVIEW.md#edition-120) has the details.
 
 Edition 1.3.0 starts a specification from a plain list of rules with `axiom.py new`, and `check` names the object of each reference fault. The [change record](REVIEW.md#edition-130) has the details.
+
+Edition 1.3.1 moves the QA dependency `cryptography` to 51.0.1. The format, the checker and the HTTP and MCP contracts do not change. The [change record](REVIEW.md#edition-131) has the details.
 
 ## Commands
 

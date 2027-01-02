@@ -4,7 +4,7 @@
 services:
   api:
     build: .
-    image: aeion-framework:1.3.0
+    image: aeion-framework:1.3.1
     init: true
     restart: unless-stopped
     ports:
