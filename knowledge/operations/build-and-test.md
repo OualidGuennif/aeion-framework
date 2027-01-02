@@ -76,7 +76,7 @@ Each hook and adapter reads paths from the project root and keeps per-session st
 
 - `.claude/settings.json` registers SessionStart, PreToolUse, PostToolUse, Stop, UserPromptSubmit, PreCompact and SubagentStop hooks.
 - The shared adapter `tools/agents/hook.py` gives Codex, OpenCode, Pi, dsh, Devin, Droid, Antigravity and Grok the same guards, edit feedback, doc gate and handover checkpoints.
-- The pre-commit hook (`git config core.hooksPath tools/git-hooks`) runs `knowledge-check`, `doc-links` and `repo-health`. The pre-push hook enforces the team review gate. Each hook first runs the one of the same name in the folder that your account or system names in its own `core.hooksPath` (`tools/git-hooks/machine-hook`), and refuses what that one refuses.
+- The pre-commit hook (`git config core.hooksPath tools/git-hooks`) runs `knowledge-check`, `doc-links` and `repo-health`, then gitleaks on what is staged where it is installed, and names the docs a change left behind. The pre-push hook enforces the team review gate. Each hook first runs the one of the same name in the folder that your account or system names in its own `core.hooksPath` (`tools/git-hooks/machine-hook`), and refuses what that one refuses.
 - `work/current.md` is local task state, ignored by git. Session start creates it when missing and `knowledge-check` fails if it is tracked.
 
 ## Session start and sign-off

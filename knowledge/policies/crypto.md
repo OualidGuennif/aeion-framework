@@ -24,7 +24,7 @@ One choice per job, labeled stored values, and one rule for changing a choice.
 | --- | --- | --- | --- |
 | Passwords | argon2id (at least 19 MiB, 2 iterations, 1 lane), stored as PHC string | bcrypt, scrypt, PBKDF2 for existing hashes | MD5, SHA-1, fast hashes, encryption |
 | Random tokens | 128+ bits from the OS CSPRNG; store `sha256:<hex>` or HMAC-SHA-256; constant-time compare | | plaintext token, fast hash of a password |
-| Signatures | Ed25519 or ES256 | RSA signatures for a party that requires them | `alg: none`, SHA-1 signatures |
+| Signatures | ES384 for new code; Ed25519 or ES256 where the format names them | RSA signatures for a party that requires them | `alg: none`, SHA-1 signatures |
 | Message authentication | HMAC-SHA-256 with one key per purpose | | MD5, SHA-1 |
 
 - The verifier chooses the algorithm, never the token; refuse any algorithm outside the key's allowlist.

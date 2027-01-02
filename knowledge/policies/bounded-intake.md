@@ -34,7 +34,7 @@ Keep useful evidence in context. Prefer `head`, `tail`, `rg -n`, `wc`, `sed -n` 
 ## Outputs and refusals
 
 - An oversized read or dump exits 2 with a short alternative such as `head -n 80`, `head -c 65536`, `tail -n 80` or `wc -l`.
-- The refusal names the cause (file size, variable/glob path, a `cat` after a `cd` that may lead anywhere) and keeps tests runnable. One `cd <folder> &&` may stand before a limited pipeline.
+- The refusal names the cause (file size, variable/glob path, a `cat` after a `cd` that may lead anywhere) and keeps tests runnable. A limiter counts for its own pipeline only, wherever it stands in the command.
 - `token-feedback.py` never blocks: it adds at most one reminder per turn when a turn contains excessive narration and warns when a Write resends 200+ lines of an existing file that Edit would change more cheaply.
 - `prompt-defense.py` scans at most 256 KiB of a tool result and only advises ([security](security.md#untrusted-input-and-prompt-defense)).
 
