@@ -10,6 +10,9 @@ edition, which changes only when the package does: each release names the editio
 
 ## [Unreleased]
 
+## [1.4.3] - 2027-01-02
+
+- Package: AxiomSpec edition 1.3.0.
 - Improved: CI checks that git ignores the `.env` files of this repository and keeps `.env.example`. (#29)
 
 ## [1.4.2] - 2026-12-31
