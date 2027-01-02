@@ -46,6 +46,7 @@ Let agents read requirement text and change scope before changing behavior, whil
 ## Inputs
 
 - `tools/aeion-settings` shows the gate mode, profile, framework state and any local specification.
+- A change needs a terminal (over ssh: `ssh -t`); showing does not.
 - `tools/aeion-settings doc-gate enforce|warn|off`, `profile human|factory`, `skills [--json]`.
 - `tools/aeion-settings accounts github.com/NAME ...`: the owner's other accounts ([untrusted repositories](../policies/untrusted-repositories.md)); `accounts off` removes them.
 - `tools/aeion-settings framework [URL] [--snapshot DIGEST|current]`, or `framework off`.

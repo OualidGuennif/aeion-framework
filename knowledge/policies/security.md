@@ -11,6 +11,10 @@ sources:
     title: "Shared secret file names and stores"
   - resource: ../../.claude/hooks/command_effects.py
     title: "What each program does to a secret file"
+  - resource: ../../.claude/hooks/line_values.py
+    title: "Values a line gives to its own variables"
+  - resource: ../../.claude/hooks/substitutions.py
+    title: "Substitutions, comments and heredocs of a line"
   - resource: ../../.claude/hooks/shell_commands.py
     title: "Reads a command line for that table"
   - resource: ../../.claude/hooks/test_command_effects.py
@@ -36,6 +40,8 @@ Requirements for every change, not claims that a running service already satisfi
 - Never read, print or copy `.env`, `env.local`, credential files, private keys or environment dumps. Templates such as `.env.example` are allowed.
 - The shared list lives in `.claude/hooks/secret_names.py`: dotenv names, `.git-credentials`, `.credentials.json`, SSH private keys, `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `.envrc`, `.htpasswd`, Terraform state, cloud/credential databases, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.ppk`, `*.jks`, `*.keystore`, `*.tfvars`, and the folder-specific stores `.config/gh/hosts.yml`, `.docker/config.json`, `.kube/config`.
 - The Bash guard judges what a command does, even when it names no secret: a folder that holds a secret file is not copied, archived or sent; a person is asked before the file, or its folder, is changed, moved or deleted (`command_effects.py`).
+- A command is judged the same in every form bash runs, with the values its own line gives to variables.
+- A file tool that gives two different paths for one file is refused. Patches, and Antigravity, may name several: each is judged.
 - The hooks refuse secret reads in Claude Code and through `tools/agents/hook.py` in the other supported harnesses. `.claude/settings.json` also adds Read deny rules for Claude Code.
 - A leaked secret is compromised: rotate it, update consumers and verify; deleting a file does not revoke it.
 - The guards fail closed (exit 2) on unreadable or malformed events and never echo secret inputs.
@@ -44,7 +50,7 @@ Requirements for every change, not claims that a running service already satisfi
 
 - Refuse skipping git hooks (`--no-verify`, hook-path overrides, `-n` commit clusters) and force/mirror pushes.
 - Refuse changing `aeion.mode`, writing `.git/config` or `.git/hooks` through shell commands, and setting keys git executes as programs.
-- Refuse changing `.aeion/settings.json` through edit tools, shell redirection or `tools/aeion-settings` write commands; showing settings stays allowed.
+- Refuse changing `.aeion/settings.json` through edit tools, shell redirection or `tools/aeion-settings` write commands; showing settings stays allowed. The tool itself saves a change only from a terminal.
 - Ask a person before a write to a file that opens the account or runs at its next login (`~/.zshrc`, `~/.gitconfig`, `~/.ssh/authorized_keys`).
 - In the factory profile, where nobody can answer, each question is a refusal with its reason.
 - Refuse commands that print stored credentials (`gh auth token`, `git credential fill`, `docker-credential-*`, `security ... -w`, cloud token printers, `kubectl config view --raw`).
